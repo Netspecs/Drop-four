@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drop Four</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful, toy-like, quick to read on a phone
+   IDEA: the classic plastic drop-disc frame on a tabletop
+   PICTURE: the cobalt board itself, discs that fall with a bounce
+   COLOUR and TYPE: sky table, cobalt frame, tomato red vs sunflower gold; Fredoka
+   LAYOUT: one column — players bar, board, actions; lobby is a single card */
+:root{color-scheme:light dark;--bg:light-dark(#dbe8f7,#0d1626);--ink:light-dark(#142033,#eef3fb);--muted:light-dark(#4d5d75,#9fb0c8);--card:light-dark(#ffffff,#16233a);--line:light-dark(#c3d3e8,#2a3b58);--board:light-dark(#1f4fd1,#2350c9);--board2:light-dark(#173da6,#183a96);--hole:light-dark(#dbe8f7,#0d1626);--red:#e63946;--red2:#a61e2a;--yel:#ffc93c;--yel2:#c98a00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Fredoka,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button,input{font:inherit}
+.btn{min-height:46px;padding:0 20px;border-radius:14px;border:0;background:var(--board);color:#fff;font-weight:600;cursor:pointer;box-shadow:0 4px 0 var(--board2)}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--board2)}
+.btn.ghost{background:var(--card);color:var(--ink);box-shadow:0 4px 0 var(--line);border:1px solid var(--line)}
+.btn:focus-visible,input:focus-visible,.col:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.btn[disabled]{opacity:.5;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:560px;margin:0 auto;padding:clamp(16px,4vw,32px) 16px 40px}
+h1{font-size:clamp(34px,8vw,48px);line-height:1.05;margin:0 0 4px;font-weight:700;letter-spacing:-.5px}
+h1 .r{color:var(--red)}h1 .y{color:var(--yel2)}
+.sub{color:var(--muted);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:0 10px 30px -18px rgba(0,0,0,.35)}
+label{display:block;font-weight:500;margin:0 0 6px}
+input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-size:17px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.row>input{flex:1 1 140px}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);margin:18px 0;font-size:14px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.stack>*+*{margin-top:14px}
+.note{font-size:14px;color:var(--muted);margin:14px 0 0}
+.full{width:100%}
+</style>
+
+<div class="wrap">
+  <h1>Drop <span class="r">F</span><span class="y">o</span><span class="r">u</span><span class="y">r</span></h1>
+  <p class="sub">Line up four before your friend does. iPhone, Android, any browser.</p>
+
+  <section id="lobby" class="card stack">
+    <div>
+      <label for="nick">Your name</label>
+      <input id="nick" maxlength="16" placeholder="e.g. Jack" autocomplete="off">
+    </div>
+    <button class="btn full" id="create">Start an online game</button>
+    <div class="or">or join your friend</div>
+    <div>
+      <label for="code">Game code</label>
+      <div class="row">
+        <input id="code" maxlength="4" placeholder="4 letters" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:4px">
+        <button class="btn" id="join">Join</button>
+      </div>
+    </div>
+    <div class="or">no internet?</div>
+    <button class="btn ghost full" id="local">Pass and play on one phone</button>
+    <p class="note" id="lobbyNote">Start a game, then tap <b>Share link</b> and send it to your friend. Opening the link drops them straight into your game.</p>
+  </section>
+
+<style>
+#game{display:none}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;margin-bottom:14px}
+.pl{display:flex;align-items:center;gap:10px;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:8px 12px;transition:border-color .2s,transform .2s}
+.pl.on{border-color:currentColor;transform:translateY(-2px)}
+.pl.redp{color:var(--red)}.pl.yelp{color:var(--yel2)}
+.pl .d{width:26px;height:26px;border-radius:50%;flex:none}
+.pl .n{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl .s{color:var(--muted);font-size:13px;line-height:1.1}
+.pl.yelp{flex-direction:row-reverse;text-align:right}
+.vs{font-weight:700;font-size:20px;color:var(--muted);text-align:center;white-space:nowrap}
+.status{min-height:30px;text-align:center;font-weight:600;font-size:19px;margin:0 0 12px}
+.board{position:relative;background:linear-gradient(180deg,var(--board),var(--board2));border-radius:22px;padding:min(2.4vw,12px);box-shadow:0 8px 0 var(--board2),0 24px 40px -20px rgba(10,30,90,.6);display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.board::after{content:"";position:absolute;left:6%;right:6%;bottom:-22px;height:14px;background:var(--board2);border-radius:0 0 10px 10px;z-index:-1}
+.col{display:grid;grid-template-rows:repeat(6,1fr);cursor:pointer;border-radius:14px;background:transparent;border:0;padding:0;outline:none}
+.col.hot{background:rgba(255,255,255,.12)}
+.cell{aspect-ratio:1;padding:9%;position:relative}
+.hole{width:100%;height:100%;border-radius:50%;background:var(--hole);box-shadow:inset 0 4px 6px rgba(0,0,0,.35);position:relative;overflow:hidden}
+.disc{position:absolute;inset:0;border-radius:50%}
+.disc.red{background:radial-gradient(circle at 35% 30%,#ff7a84 0 18%,var(--red) 45%,var(--red2) 100%)}
+.disc.yellow{background:radial-gradient(circle at 35% 30%,#fff1b0 0 18%,var(--yel) 45%,var(--yel2) 100%)}
+.disc::after{content:"";position:absolute;inset:18%;border-radius:50%;border:2px solid rgba(255,255,255,.25)}
+.disc.drop{animation:drop .42s cubic-bezier(.3,0,.6,1.35) both}
+@keyframes drop{from{transform:translateY(calc(var(--h) * -112%))}to{transform:none}}
+.disc.win{animation:pulse .9s ease-in-out infinite alternate}
+@keyframes pulse{to{box-shadow:0 0 0 4px #fff,0 0 18px 6px #fff}}
+.acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:34px}
+.codebox{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:18px;color:var(--muted);font-size:15px}
+.codebox b{font-size:26px;letter-spacing:6px;color:var(--ink)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#2bb673;margin-right:6px}
+.dot.off{background:#d0473f}
+.small{min-height:40px;padding:0 14px;font-size:15px}
+</style>
+
+  <section id="game">
+    <div class="bar">
+      <div class="pl redp" id="pR"><span class="d disc red"></span><div><div class="n" id="nR">Red</div><div class="s" id="sR">0 wins</div></div></div>
+      <div class="vs">vs</div>
+      <div class="pl yelp" id="pY"><span class="d disc yellow"></span><div><div class="n" id="nY">Yellow</div><div class="s" id="sY">0 wins</div></div></div>
+    </div>
+    <p class="status" id="status" aria-live="polite">Loading…</p>
+    <div class="board" id="board" role="grid" aria-label="Game board"></div>
+    <div class="acts">
+      <button class="btn" id="again" hidden>Play again</button>
+      <button class="btn ghost" id="leave">Leave game</button>
+    </div>
+    <div class="codebox" id="codebox" hidden>
+      <span><span class="dot" id="conn"></span>Game code</span><b id="codeShow"></b>
+      <button class="btn small" id="share">Share link</button><button class="btn ghost small" id="copy">Copy link</button>
+    </div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script>
+{
+const COLS=7,ROWS=6,$=id=>document.getElementById(id);
+const ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789',PREFIX='dropfour-netspecs-';
+let peer=null,conn=null,mode=null,code='',isHost=false;
+let st={g:0,moves:[]};           // shared game: move list, red = host
+let myName='',oppName='';
+const score={red:0,yellow:0};let counted=new Set(),lastLen=0;
+
+try{$('nick').value=localStorage.getItem('d4name')||''}catch(e){}
+const nick=()=>($('nick').value.trim().slice(0,16)||'Player');
+const saveName=()=>{try{localStorage.setItem('d4name',$('nick').value.trim())}catch(e){}};
+
+/* board */
+const BOARD=$('board');
+BOARD.innerHTML=Array.from({length:COLS},(_,c)=>`<button class="col" data-c="${c}" aria-label="Column ${c+1}">${Array.from({length:ROWS},(_,r)=>`<div class="cell"><div class="hole" id="h${r}${c}"></div></div>`).join('')}</button>`).join('');
+const starterOf=g=>g%2===0?'red':'yellow';
+function build(seq,starter){
+  const b=Array.from({length:ROWS},()=>Array(COLS).fill(null)),other=starter==='red'?'yellow':'red';
+  let win=null,last=null,n=0;
+  for(let i=0;i<seq.length&&!win;i++){
+    const c=seq[i];if(!Number.isInteger(c)||c<0||c>=COLS)break;
+    let r=ROWS-1;while(r>=0&&b[r][c])r--;if(r<0)break;
+    const col=i%2===0?starter:other;b[r][c]=col;last={r,c};n++;win=checkWin(b,r,c,col);
+  }
+  return{b,n,last,win,winner:win?b[last.r][last.c]:null,draw:!win&&n===ROWS*COLS,next:n%2===0?starter:other};
+}
+function checkWin(b,r,c,col){
+  for(const[dr,dc]of[[0,1],[1,0],[1,1],[1,-1]]){
+    const cells=[[r,c]];
+    for(const s of[1,-1]){let rr=r+dr*s,cc=c+dc*s;while(rr>=0&&rr<ROWS&&cc>=0&&cc<COLS&&b[rr][cc]===col){cells.push([rr,cc]);rr+=dr*s;cc+=dc*s}}
+    if(cells.length>=4)return cells;
+  }return null;
+}
+const mySeat=()=>mode==='local'?null:(isHost?'red':'yellow');
+const cur=()=>build(st.moves,starterOf(st.g));
+
+function render(){
+  if(!mode)return;
+  const s=cur(),winSet=new Set((s.win||[]).map(([r,c])=>r+'-'+c));
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    const h=$('h'+r+c),v=s.b[r][c];let d=h.firstChild;
+    if(!v){if(d)d.remove();continue}
+    if(!d||!d.classList.contains(v)){
+      h.innerHTML='';d=document.createElement('div');d.className='disc '+v;
+      if(s.n>lastLen&&s.last&&s.last.r===r&&s.last.c===c){d.classList.add('drop');d.style.setProperty('--h',r+1)}
+      h.appendChild(d);
+    }
+    d.classList.toggle('win',winSet.has(r+'-'+c));
+  }
+  lastLen=s.n;
+  const key=code+':'+st.g;if(s.winner&&!counted.has(key)){counted.add(key);score[s.winner]++}
+  $('sR').textContent=score.red+(score.red===1?' win':' wins');$('sY').textContent=score.yellow+(score.yellow===1?' win':' wins');
+  let nR='Red',nY='Yellow';
+  if(mode==='online'){const me=(myName||'You')+' (you)',th=conn?(oppName||'Friend'):'Waiting…';if(isHost){nR=me;nY=th}else{nY=me;nR=th}}
+  $('nR').textContent=nR;$('nY').textContent=nY;
+  const over=!!(s.winner||s.draw);
+  $('pR').classList.toggle('on',!over&&s.next==='red');$('pY').classList.toggle('on',!over&&s.next==='yellow');
+  const nm=c=>(c==='red'?nR:nY).replace(' (you)','');
+  let msg;
+  if(mode==='online'&&!conn)msg=isHost?'Waiting for your friend — share the link below':'Connecting to your friend…';
+  else if(s.winner)msg=mode==='online'?(s.winner===mySeat()?'You win! 🎉':nm(s.winner)+' wins'):nm(s.winner)+' wins! 🎉';
+  else if(s.draw)msg='Board full — it’s a draw';
+  else if(mode==='online')msg=s.next===mySeat()?'Your turn — tap a column':nm(s.next)+' is thinking…';
+  else msg=nm(s.next)+'’s turn';
+  $('status').textContent=msg;$('again').hidden=!over;
+  BOARD.dataset.live=canMove(s)?'1':'';
+}
+function canMove(s){if(s.winner||s.draw)return false;if(mode==='local')return true;return !!(conn&&s.next===mySeat())}
+
+/* network */
+function send(o){try{if(conn&&conn.open)conn.send(o)}catch(e){}}
+const sendState=()=>send({t:'state',g:st.g,moves:st.moves});
+function onData(d){
+  if(!d||typeof d!=='object')return;
+  if(d.t==='hello'){oppName=typeof d.name==='string'?d.name.slice(0,16):'';if(isHost)sendState();render();return}
+  if(d.t==='state'){
+    const g=Number.isInteger(d.g)&&d.g>=0?d.g:-1,m=Array.isArray(d.moves)?d.moves.slice(0,42).filter(Number.isInteger):null;
+    if(g<0||!m)return;
+    const prefix=st.moves.every((v,i)=>m[i]===v);
+    if(g>st.g||(g===st.g&&m.length>st.moves.length&&prefix)||(!isHost&&g===st.g&&!prefix)){
+      if(g!==st.g){lastLen=0;clearHoles()}
+      st={g,moves:m};render();
+    }
+  }
+}
+function wire(c){
+  conn=c;
+  c.on('open',()=>{send({t:'hello',name:myName});if(isHost)sendState();render()});
+  c.on('data',onData);
+  c.on('close',()=>{if(conn===c){conn=null;oppName='';render();if(!isHost)$('status').textContent='Your friend left. Ask them to share a new link.'}});
+  c.on('error',()=>{});
+}
+function newPeer(id){
+  return new Peer(id,{debug:0,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]}});
+}
+function host(){
+  if(typeof Peer==='undefined'){$('lobbyNote').textContent='Couldn’t load the connection library. Check your internet and reload.';return}
+  isHost=true;let c='';const a=new Uint32Array(4);crypto.getRandomValues(a);for(const x of a)c+=ALPH[x%ALPH.length];
+  code=c;startGame('online');$('status').textContent='Setting up your game…';
+  peer=newPeer(PREFIX+c);
+  peer.on('open',()=>{showCode();render()});
+  peer.on('connection',nc=>{if(conn&&conn.open){nc.on('open',()=>{nc.send({t:'full'});setTimeout(()=>nc.close(),300)});return}wire(nc)});
+  peer.on('error',e=>{if(e.type==='unavailable-id'){peer.destroy();host()}else $('status').textContent='Connection problem ('+e.type+'). Tap Leave and try again.'});
+  peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
+}
+function join(c){
+  if(typeof Peer==='undefined'){$('lobbyNote').textContent='Couldn’t load the connection library. Check your internet and reload.';return}
+  isHost=false;code=c;startGame('online');showCode();$('status').textContent='Connecting to your friend…';
+  peer=newPeer();
+  peer.on('open',()=>{const nc=peer.connect(PREFIX+c,{reliable:true});wire(nc);
+    nc.on('data',d=>{if(d&&d.t==='full')$('status').textContent='That game already has two players.'})});
+  peer.on('error',e=>{$('status').textContent=e.type==='peer-unavailable'?'Game '+c+' wasn’t found. Ask your friend for a fresh link.':'Connection problem ('+e.type+'). Tap Leave and try again.'});
+}
+const link=()=>location.origin+location.pathname+'?g='+code;
+function showCode(){$('codeShow').textContent=code;$('codebox').hidden=false}
+function clearHoles(){for(const h of BOARD.querySelectorAll('.hole'))h.innerHTML=''}
+function startGame(m){
+  saveName();myName=nick();mode=m;st={g:0,moves:[]};lastLen=0;counted=new Set();score.red=score.yellow=0;oppName='';
+  $('lobby').style.display='none';$('game').style.display='block';clearHoles();render();
+}
+function leave(){
+  try{conn&&conn.close()}catch(e){}try{peer&&peer.destroy()}catch(e){}
+  conn=null;peer=null;mode=null;$('game').style.display='none';$('lobby').style.display='block';$('codebox').hidden=true;
+  history.replaceState(null,'',location.pathname);
+}
+
+/* input */
+BOARD.addEventListener('click',e=>{
+  const col=e.target.closest('.col');if(!col)return;const c=+col.dataset.c,s=cur();
+  if(!canMove(s)||s.b[0][c])return;
+  st={g:st.g,moves:[...st.moves,c]};sendState();render();
+});
+BOARD.addEventListener('pointerover',e=>{const col=e.target.closest('.col');for(const x of BOARD.children)x.classList.toggle('hot',x===col&&!!BOARD.dataset.live)});
+BOARD.addEventListener('pointerleave',()=>{for(const x of BOARD.children)x.classList.remove('hot')});
+$('again').addEventListener('click',()=>{st={g:st.g+1,moves:[]};lastLen=0;clearHoles();sendState();render()});
+$('create').addEventListener('click',host);
+$('join').addEventListener('click',()=>{const c=$('code').value.trim().toUpperCase();
+  if(!/^[A-Z0-9]{4}$/.test(c)){$('lobbyNote').textContent='Enter the 4-letter code from your friend’s screen.';$('code').focus();return}join(c)});
+$('code').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click()});
+$('local').addEventListener('click',()=>{code='local';isHost=false;$('codebox').hidden=true;startGame('local')});
+$('leave').addEventListener('click',leave);
+$('copy').addEventListener('click',()=>{navigator.clipboard.writeText(link()).then(()=>{$('copy').textContent='Copied!';setTimeout(()=>$('copy').textContent='Copy link',1500)},()=>{$('copy').textContent=link()})});
+$('share').addEventListener('click',()=>{
+  if(navigator.share)navigator.share({title:'Drop Four',text:'Play Drop Four with me! Game code '+code,url:link()}).catch(()=>{});
+  else $('copy').click();
+});
+if(!navigator.share)$('share').hidden=true;
+
+/* auto-join from shared link */
+const q=new URLSearchParams(location.search).get('g');
+if(q&&/^[A-Za-z0-9]{4}$/.test(q)){$('code').value=q.toUpperCase();
+  $('lobbyNote').textContent='You’ve been invited! Type your name and tap Join.';$('nick').focus()}
+}
+</script>
+</body>
+</html>
