@@ -180,7 +180,7 @@ function render(){
   $('pR').classList.toggle('on',!over&&s.next==='red');$('pY').classList.toggle('on',!over&&s.next==='yellow');
   const nm=c=>(c==='red'?nR:nY).replace(' (you)','');
   let msg;
-  if(mode==='online'&&!conn)msg=isHost?'Waiting for your friend — share the link below':'Connecting to your friend…';
+  if(mode==='online'&&!conn)msg=isHost?'Share the link, then come back here and keep this screen open':$('status').textContent;
   else if(s.winner)msg=mode==='online'?(s.winner===mySeat()?'You win! 🎉':nm(s.winner)+' wins'):nm(s.winner)+' wins! 🎉';
   else if(s.draw)msg='Board full — it’s a draw';
   else if(mode==='online')msg=s.next===mySeat()?'Your turn — tap a column':nm(s.next)+' is thinking…';
@@ -206,34 +206,64 @@ function onData(d){
     }
   }
 }
+let tries=0,retryT=null,hostOpened=false;
 function wire(c){
   conn=c;
-  c.on('open',()=>{send({t:'hello',name:myName});if(isHost)sendState();render()});
+  c.on('open',()=>{tries=0;send({t:'hello',name:myName});sendState();render()});
   c.on('data',onData);
-  c.on('close',()=>{if(conn===c){conn=null;oppName='';render();if(!isHost)$('status').textContent='Your friend left. Ask them to share a new link.'}});
+  c.on('close',()=>{if(conn!==c)return;conn=null;oppName='';render();
+    if(!isHost&&mode==='online'){$('status').textContent='Connection dropped — reconnecting…';schedule(2000)}});
   c.on('error',()=>{});
 }
 function newPeer(id){
   return new Peer(id,{debug:0,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]}});
 }
+function noLib(){if(typeof Peer!=='undefined')return false;$('lobbyNote').textContent='Couldn’t load the connection library. Check your internet and reload.';return true}
 function host(){
-  if(typeof Peer==='undefined'){$('lobbyNote').textContent='Couldn’t load the connection library. Check your internet and reload.';return}
+  if(noLib())return;
   isHost=true;let c='';const a=new Uint32Array(4);crypto.getRandomValues(a);for(const x of a)c+=ALPH[x%ALPH.length];
-  code=c;startGame('online');$('status').textContent='Setting up your game…';
-  peer=newPeer(PREFIX+c);
-  peer.on('open',()=>{showCode();render()});
-  peer.on('connection',nc=>{if(conn&&conn.open){nc.on('open',()=>{nc.send({t:'full'});setTimeout(()=>nc.close(),300)});return}wire(nc)});
-  peer.on('error',e=>{if(e.type==='unavailable-id'){peer.destroy();host()}else $('status').textContent='Connection problem ('+e.type+'). Tap Leave and try again.'});
-  peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
+  code=c;hostOpened=false;startGame('online');$('status').textContent='Setting up your game…';hostWith();
+}
+function hostWith(){
+  try{peer&&peer.destroy()}catch(e){}
+  const p=newPeer(PREFIX+code);peer=p;
+  p.on('open',()=>{hostOpened=true;showCode();render()});
+  p.on('connection',nc=>{if(conn&&conn.open){nc.on('open',()=>{nc.send({t:'full'});setTimeout(()=>nc.close(),300)});return}wire(nc)});
+  p.on('error',e=>{if(peer!==p)return;
+    if(e.type==='unavailable-id'){
+      if(!hostOpened){host();return}          // brand-new code clashed: pick another
+      $('status').textContent='Reconnecting your game…';clearTimeout(retryT);retryT=setTimeout(hostWith,3000);return}
+    if(['network','server-error','socket-error','socket-closed'].includes(e.type)){$('status').textContent='Reconnecting…';clearTimeout(retryT);retryT=setTimeout(hostWith,3000);return}
+  });
+  p.on('disconnected',()=>{if(peer===p&&!document.hidden){try{p.reconnect()}catch(e){}}});
 }
 function join(c){
-  if(typeof Peer==='undefined'){$('lobbyNote').textContent='Couldn’t load the connection library. Check your internet and reload.';return}
-  isHost=false;code=c;startGame('online');showCode();$('status').textContent='Connecting to your friend…';
-  peer=newPeer();
-  peer.on('open',()=>{const nc=peer.connect(PREFIX+c,{reliable:true});wire(nc);
-    nc.on('data',d=>{if(d&&d.t==='full')$('status').textContent='That game already has two players.'})});
-  peer.on('error',e=>{$('status').textContent=e.type==='peer-unavailable'?'Game '+c+' wasn’t found. Ask your friend for a fresh link.':'Connection problem ('+e.type+'). Tap Leave and try again.'});
+  if(noLib())return;
+  isHost=false;code=c;tries=0;startGame('online');showCode();$('status').textContent='Connecting to your friend…';
+  const p=newPeer();peer=p;
+  p.on('open',tryConnect);
+  p.on('error',e=>{if(peer!==p)return;
+    if(e.type==='peer-unavailable'){
+      if(tries<40){$('status').textContent='Looking for game '+code+'… ask your friend to keep the game open on their screen';schedule(3000)}
+      else $('status').textContent='Couldn’t find game '+code+'. Ask your friend to start a new game and share the link again.';
+      return}
+    if(['network','server-error','socket-error','socket-closed'].includes(e.type)){$('status').textContent='Reconnecting…';schedule(3000)}
+  });
+  p.on('disconnected',()=>{if(peer===p&&!document.hidden){try{p.reconnect()}catch(e){}}});
 }
+function schedule(ms){clearTimeout(retryT);retryT=setTimeout(tryConnect,ms)}
+function tryConnect(){
+  if(isHost||mode!=='online'||!peer||(conn&&conn.open))return;
+  if(peer.destroyed){join(code);return}
+  if(peer.disconnected){try{peer.reconnect()}catch(e){}schedule(2000);return}
+  tries++;const nc=peer.connect(PREFIX+code,{reliable:true});wire(nc);
+  nc.on('data',d=>{if(d&&d.t==='full'){tries=99;$('status').textContent='That game already has two players.'}});
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden||mode!=='online'||!peer)return;
+  if(isHost){if(peer.destroyed)hostWith();else if(peer.disconnected){try{peer.reconnect()}catch(e){hostWith()}}}
+  else if(!(conn&&conn.open))schedule(300);
+});
 const link=()=>location.origin+location.pathname+'?g='+code;
 function showCode(){$('codeShow').textContent=code;$('codebox').hidden=false}
 function clearHoles(){for(const h of BOARD.querySelectorAll('.hole'))h.innerHTML=''}
@@ -242,7 +272,7 @@ function startGame(m){
   $('lobby').style.display='none';$('game').style.display='block';clearHoles();render();
 }
 function leave(){
-  try{conn&&conn.close()}catch(e){}try{peer&&peer.destroy()}catch(e){}
+  clearTimeout(retryT);mode=null;try{conn&&conn.close()}catch(e){}try{peer&&peer.destroy()}catch(e){}
   conn=null;peer=null;mode=null;$('game').style.display='none';$('lobby').style.display='block';$('codebox').hidden=true;
   history.replaceState(null,'',location.pathname);
 }
