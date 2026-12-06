@@ -10,7 +10,8 @@
 window.GameRoom = function (opts) {
   const ALPH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   const NETERR = ['network', 'server-error', 'socket-error', 'socket-closed'];
-  const BASE_ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
+  const BASE_ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }]
+    .concat(window.GAMES_TURN || []);
   let icePromise = null;
   function getIce() {
     if (icePromise) return icePromise;
