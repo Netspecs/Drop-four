@@ -4,13 +4,27 @@
    Each side sends its whole state; the longer valid move list wins,
    and on any disagreement the guest follows the host.
 
-   To add a relay (TURN) server for strict networks, set before this file loads:
-     window.GAMES_TURN = [{ urls: "turn:...", username: "...", credential: "..." }];
+   Backup relay (TURN) for strict networks: see shared/config.js.
 */
 window.GameNet = function (opts) {
   const ALPH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-  const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }]
+  const BASE_ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }]
     .concat(window.GAMES_TURN || []);
+  /* Backup relay: if shared/config.js sets GAMES_TURN_URL, fetch relay credentials once per visit.
+     Phones still connect directly when they can; the relay is only used when that fails. */
+  let icePromise = null;
+  function getIce() {
+    if (icePromise) return icePromise;
+    const url = window.GAMES_TURN_URL;
+    if (!url) return (icePromise = Promise.resolve(BASE_ICE));
+    const fetched = fetch(url).then(r => r.ok ? r.json() : []).then(list => {
+      const ok = Array.isArray(list) ? list.filter(x => x && x.urls) : [];
+      if (!ok.length) icePromise = null;           // try again next time
+      return BASE_ICE.concat(ok);
+    }).catch(() => { icePromise = null; return BASE_ICE; });
+    const timeout = new Promise(r => setTimeout(() => r(BASE_ICE), 4000));
+    return (icePromise = Promise.race([fetched, timeout]));
+  }
   const MAX = opts.maxMoves || 200;
   const NETERR = ['network', 'server-error', 'socket-error', 'socket-closed'];
   const n = { state: { g: 0, moves: [] }, isHost: false, code: '', conn: null, peer: null,
@@ -20,6 +34,7 @@ window.GameNet = function (opts) {
   const setStatus = s => { n.status = s; fire(); };
 
   n.ready = () => typeof Peer !== 'undefined';
+  n.relayConfigured = () => !!window.GAMES_TURN_URL;
   n.connected = () => !!(n.conn && n.conn.open);
   n.link = () => location.origin + location.pathname + '?g=' + n.code;
 
@@ -59,7 +74,7 @@ window.GameNet = function (opts) {
     });
     c.on('error', () => {});
   }
-  const newPeer = id => new Peer(id, { debug: 0, config: { iceServers: ICE } });
+  const newPeer = (id, ice) => new Peer(id, { debug: 0, config: { iceServers: ice } });
 
   function newCode() { let c = ''; const a = new Uint32Array(4); crypto.getRandomValues(a); for (const x of a) c += ALPH[x % ALPH.length]; return c; }
 
@@ -68,9 +83,11 @@ window.GameNet = function (opts) {
     n.state = { g: 0, moves: [] }; n.oppName = '';
     setStatus('Setting up your game…'); hostWith();
   };
-  function hostWith() {
+  async function hostWith() {
+    const ice = await getIce();
+    if (!n.active || !n.isHost) return;
     try { n.peer && n.peer.destroy(); } catch (e) {}
-    const p = newPeer(opts.prefix + n.code); n.peer = p;
+    const p = newPeer(opts.prefix + n.code, ice); n.peer = p;
     p.on('open', () => { hostOpened = true; setStatus(''); });
     p.on('connection', nc => {
       if (n.connected()) { nc.on('open', () => { nc.send({ t: 'full' }); setTimeout(() => nc.close(), 300); }); return; }
@@ -87,12 +104,14 @@ window.GameNet = function (opts) {
     p.on('disconnected', () => { if (n.peer === p && !document.hidden) { try { p.reconnect(); } catch (e) {} } });
   }
 
-  n.join = (code, name) => {
+  n.join = async (code, name) => {
     n.myName = name || ''; n.isHost = false; n.active = true; n.code = code; tries = 0;
     n.state = { g: 0, moves: [] }; n.oppName = '';
     setStatus('Connecting to your friend…');
+    const ice = await getIce();
+    if (!n.active || n.isHost || n.code !== code) return;
     try { n.peer && n.peer.destroy(); } catch (e) {}
-    const p = newPeer(); n.peer = p;
+    const p = newPeer(undefined, ice); n.peer = p;
     p.on('open', tryConnect);
     p.on('error', e => {
       if (n.peer !== p) return;
