@@ -3,306 +3,151 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Drop Four</title>
+<title>Game Night</title>
+<script>
+/* Old Drop Four invite links pointed here: send them on to the game. */
+(function(){var g=new URLSearchParams(location.search).get('g');if(g&&/^[A-Za-z0-9]{4}$/.test(g))location.replace('drop-four/?g='+encodeURIComponent(g));})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE: playful, toy-like, quick to read on a phone
-   IDEA: the classic plastic drop-disc frame on a tabletop
-   PICTURE: the cobalt board itself, discs that fall with a bounce
-   COLOUR and TYPE: sky table, cobalt frame, tomato red vs sunflower gold; Fredoka
-   LAYOUT: one column — players bar, board, actions; lobby is a single card */
-:root{color-scheme:light dark;--bg:light-dark(#dbe8f7,#0d1626);--ink:light-dark(#142033,#eef3fb);--muted:light-dark(#4d5d75,#9fb0c8);--card:light-dark(#ffffff,#16233a);--line:light-dark(#c3d3e8,#2a3b58);--board:light-dark(#1f4fd1,#2350c9);--board2:light-dark(#173da6,#183a96);--hole:light-dark(#dbe8f7,#0d1626);--red:#e63946;--red2:#a61e2a;--yel:#ffc93c;--yel2:#c98a00}
+/* VOICE: family game night, warm and inviting, no clutter
+   IDEA: a shelf of game boxes — pick one off the shelf and play
+   PICTURE: each game box shows its own board in miniature
+   COLOUR and TYPE: cobalt night sky, tomato red and sunflower gold accents; Fredoka
+   LAYOUT: hero with two phones meeting, then a shelf of game boxes, then how it works */
+:root{color-scheme:light dark;--bg:light-dark(#eef3fb,#0b1220);--ink:light-dark(#142033,#eef3fb);--muted:light-dark(#4d5d75,#9fb0c8);--card:light-dark(#ffffff,#141f35);--line:light-dark(#cfdaeb,#253552);--cobalt:#1f4fd1;--cobalt2:#173da6;--red:#e63946;--yel:#ffc93c;--blue:#2466d8}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Fredoka,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
-button,input{font:inherit}
-.btn{min-height:46px;padding:0 20px;border-radius:14px;border:0;background:var(--board);color:#fff;font-weight:600;cursor:pointer;box-shadow:0 4px 0 var(--board2)}
-.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--board2)}
-.btn.ghost{background:var(--card);color:var(--ink);box-shadow:0 4px 0 var(--line);border:1px solid var(--line)}
-.btn:focus-visible,input:focus-visible,.col:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
-.btn[disabled]{opacity:.5;pointer-events:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Fredoka,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,5vw,64px) max(5vw,16px)}
+.in{max-width:1000px;margin:0 auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <style>
-.wrap{max-width:560px;margin:0 auto;padding:clamp(16px,4vw,32px) 16px 40px}
-h1{font-size:clamp(34px,8vw,48px);line-height:1.05;margin:0 0 4px;font-weight:700;letter-spacing:-.5px}
-h1 .r{color:var(--red)}h1 .y{color:var(--yel2)}
-.sub{color:var(--muted);margin:0 0 20px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:0 10px 30px -18px rgba(0,0,0,.35)}
-label{display:block;font-weight:500;margin:0 0 6px}
-input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-size:17px}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
-.row>input{flex:1 1 140px}
-.or{display:flex;align-items:center;gap:10px;color:var(--muted);margin:18px 0;font-size:14px}
-.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
-.stack>*+*{margin-top:14px}
-.note{font-size:14px;color:var(--muted);margin:14px 0 0}
-.full{width:100%}
+.hero{background:linear-gradient(180deg,var(--cobalt),var(--cobalt2));color:#fff;padding-bottom:clamp(40px,6vw,80px)}
+.hero .in{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(20px,4vw,48px);align-items:center}
+.brand{font-weight:600;opacity:.85;margin:0 0 14px}
+h1{font-size:clamp(40px,7vw,60px);line-height:1.03;margin:0 0 14px;font-weight:700;text-wrap:balance}
+h1 span{color:var(--yel)}
+.lede{font-size:clamp(17px,2.2vw,20px);max-width:32em;margin:0 0 24px;opacity:.95}
+.cta{display:inline-flex;align-items:center;min-height:50px;padding:0 24px;border-radius:16px;background:var(--yel);color:#3a2a00;font-weight:700;text-decoration:none;box-shadow:0 5px 0 #c98a00}
+.cta:active{transform:translateY(3px);box-shadow:0 2px 0 #c98a00}
+.cta:focus-visible,.game:focus-visible{outline:3px solid var(--yel);outline-offset:3px}
+.phones{width:100%;height:auto;display:block;max-height:340px}
+@media(max-width:700px){.hero .in{grid-template-columns:1fr}.phones{max-width:360px;margin:0 auto}}
 </style>
-
-<div class="wrap">
-  <h1>Drop <span class="r">F</span><span class="y">o</span><span class="r">u</span><span class="y">r</span></h1>
-  <p class="sub">Line up four before your friend does. iPhone, Android, any browser.</p>
-
-  <section id="lobby" class="card stack">
+<header class="band hero">
+  <div class="in">
     <div>
-      <label for="nick">Your name</label>
-      <input id="nick" maxlength="16" placeholder="e.g. Jack" autocomplete="off">
+      <p class="brand">Netspecs Game Night</p>
+      <h1>Pick a game. Send a link. <span>Play together.</span></h1>
+      <p class="lede">Two-player games that run right in the browser. iPhone and Android play together, nothing to install.</p>
+      <a class="cta" href="#games">Choose a game</a>
     </div>
-    <button class="btn full" id="create">Start an online game</button>
-    <div class="or">or join your friend</div>
-    <div>
-      <label for="code">Game code</label>
-      <div class="row">
-        <input id="code" maxlength="4" placeholder="4 letters" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:4px">
-        <button class="btn" id="join">Join</button>
-      </div>
-    </div>
-    <div class="or">no internet?</div>
-    <button class="btn ghost full" id="local">Pass and play on one phone</button>
-    <p class="note" id="lobbyNote">Start a game, then tap <b>Share link</b> and send it to your friend. Opening the link drops them straight into your game.</p>
-  </section>
+    <svg class="phones" viewBox="0 0 420 320" aria-hidden="true">
+      <defs><linearGradient id="sc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a5ee0"/><stop offset="1" stop-color="#173da6"/></linearGradient></defs>
+      <ellipse cx="210" cy="298" rx="180" ry="14" fill="#0c2466" opacity=".45"/>
+      <g transform="rotate(-8 110 160)">
+        <rect x="40" y="30" width="140" height="260" rx="26" fill="#0e1a33"/><rect x="50" y="48" width="120" height="226" rx="16" fill="url(#sc)"/>
+        <g id="mini">
+          <rect x="60" y="120" width="100" height="86" rx="10" fill="#1f4fd1" stroke="#0e2f8a" stroke-width="3"/>
+        </g>
+        <g fill="#dbe8f7"><circle cx="76" cy="136" r="7"/><circle cx="96" cy="136" r="7"/><circle cx="116" cy="136" r="7"/><circle cx="136" cy="136" r="7"/>
+          <circle cx="76" cy="156" r="7"/><circle cx="96" cy="156" r="7"/><circle cx="116" cy="156" r="7"/><circle cx="136" cy="156" r="7"/></g>
+        <circle cx="76" cy="176" r="7" fill="#e63946"/><circle cx="96" cy="176" r="7" fill="#ffc93c"/><circle cx="116" cy="176" r="7" fill="#dbe8f7"/><circle cx="136" cy="176" r="7" fill="#dbe8f7"/>
+        <circle cx="76" cy="196" r="7" fill="#e63946"/><circle cx="96" cy="196" r="7" fill="#e63946"/><circle cx="116" cy="196" r="7" fill="#ffc93c"/><circle cx="136" cy="196" r="7" fill="#ffc93c"/>
+        <rect x="70" y="72" width="80" height="12" rx="6" fill="#fff" opacity=".7"/>
+      </g>
+      <g transform="rotate(8 310 160)">
+        <rect x="240" y="30" width="140" height="260" rx="26" fill="#0e1a33"/><rect x="250" y="48" width="120" height="226" rx="16" fill="#fbfcff"/>
+        <g stroke="#d9e4f5" stroke-width="2"><line x1="250" y1="110" x2="370" y2="110"/><line x1="250" y1="140" x2="370" y2="140"/><line x1="250" y1="170" x2="370" y2="170"/><line x1="250" y1="200" x2="370" y2="200"/><line x1="250" y1="230" x2="370" y2="230"/></g>
+        <rect x="282" y="132" width="28" height="28" rx="4" fill="#e63946" opacity=".25"/>
+        <g stroke-width="6" stroke-linecap="round"><line x1="280" y1="130" x2="312" y2="130" stroke="#e63946"/><line x1="280" y1="130" x2="280" y2="162" stroke="#2466d8"/><line x1="312" y1="130" x2="312" y2="162" stroke="#e63946"/><line x1="280" y1="162" x2="312" y2="162" stroke="#e63946"/><line x1="312" y1="162" x2="344" y2="162" stroke="#2466d8"/><line x1="344" y1="130" x2="344" y2="194" stroke="#2466d8"/></g>
+        <g fill="#1b2433"><circle cx="280" cy="130" r="5"/><circle cx="312" cy="130" r="5"/><circle cx="344" cy="130" r="5"/><circle cx="280" cy="162" r="5"/><circle cx="312" cy="162" r="5"/><circle cx="344" cy="162" r="5"/><circle cx="280" cy="194" r="5"/><circle cx="312" cy="194" r="5"/><circle cx="344" cy="194" r="5"/></g>
+        <rect x="270" y="72" width="80" height="12" rx="6" fill="#142033" opacity=".25"/>
+      </g>
+      <g fill="#ffc93c"><circle cx="210" cy="120" r="5"/><circle cx="196" cy="140" r="4" opacity=".7"/><circle cx="224" cy="140" r="4" opacity=".7"/><circle cx="210" cy="160" r="3" opacity=".5"/></g>
+    </svg>
+  </div>
+</header>
 
 <style>
-#game{display:none}
-.bar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;margin-bottom:14px}
-.pl{display:flex;align-items:center;gap:10px;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:8px 12px;transition:border-color .2s,transform .2s}
-.pl.on{border-color:currentColor;transform:translateY(-2px)}
-.pl.redp{color:var(--red)}.pl.yelp{color:var(--yel2)}
-.pl .d{width:26px;height:26px;border-radius:50%;flex:none}
-.pl .n{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pl .s{color:var(--muted);font-size:13px;line-height:1.1}
-.pl.yelp{flex-direction:row-reverse;text-align:right}
-.vs{font-weight:700;font-size:20px;color:var(--muted);text-align:center;white-space:nowrap}
-.status{min-height:30px;text-align:center;font-weight:600;font-size:19px;margin:0 0 12px}
-.board{position:relative;background:linear-gradient(180deg,var(--board),var(--board2));border-radius:22px;padding:min(2.4vw,12px);box-shadow:0 8px 0 var(--board2),0 24px 40px -20px rgba(10,30,90,.6);display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;touch-action:manipulation;user-select:none;-webkit-user-select:none}
-.board::after{content:"";position:absolute;left:6%;right:6%;bottom:-22px;height:14px;background:var(--board2);border-radius:0 0 10px 10px;z-index:-1}
-.col{display:grid;grid-template-rows:repeat(6,1fr);cursor:pointer;border-radius:14px;background:transparent;border:0;padding:0;outline:none}
-.col.hot{background:rgba(255,255,255,.12)}
-.cell{aspect-ratio:1;padding:9%;position:relative}
-.hole{width:100%;height:100%;border-radius:50%;background:var(--hole);box-shadow:inset 0 4px 6px rgba(0,0,0,.35);position:relative;overflow:hidden}
-.disc{position:absolute;inset:0;border-radius:50%}
-.disc.red{background:radial-gradient(circle at 35% 30%,#ff7a84 0 18%,var(--red) 45%,var(--red2) 100%)}
-.disc.yellow{background:radial-gradient(circle at 35% 30%,#fff1b0 0 18%,var(--yel) 45%,var(--yel2) 100%)}
-.disc::after{content:"";position:absolute;inset:18%;border-radius:50%;border:2px solid rgba(255,255,255,.25)}
-.disc.drop{animation:drop .42s cubic-bezier(.3,0,.6,1.35) both}
-@keyframes drop{from{transform:translateY(calc(var(--h) * -112%))}to{transform:none}}
-.disc.win{animation:pulse .9s ease-in-out infinite alternate}
-@keyframes pulse{to{box-shadow:0 0 0 4px #fff,0 0 18px 6px #fff}}
-.acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:34px}
-.codebox{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:18px;color:var(--muted);font-size:15px}
-.codebox b{font-size:26px;letter-spacing:6px;color:var(--ink)}
-.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#2bb673;margin-right:6px}
-.dot.off{background:#d0473f}
-.small{min-height:40px;padding:0 14px;font-size:15px}
+h2{font-size:clamp(28px,4vw,38px);line-height:1.1;margin:0 0 6px}
+.sec-sub{color:var(--muted);margin:0 0 24px}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:22px}
+.game{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden;text-decoration:none;color:inherit;box-shadow:0 14px 30px -22px rgba(10,30,90,.5);transition:transform .15s}
+.game:hover{transform:translateY(-4px)}
+.art{height:180px;display:grid;place-items:center}
+.art svg{height:150px;width:auto}
+.art.d4{background:linear-gradient(180deg,#2a5ee0,#173da6)}
+.art.db{background:#fbfcff repeating-linear-gradient(transparent 0 23px,#d9e4f5 23px 24px)}
+.gbody{padding:18px 20px 20px;display:flex;flex-direction:column;gap:8px;flex:1}
+.gbody h3{margin:0;font-size:24px;line-height:1.1}
+.gbody p{margin:0;color:var(--muted)}
+.tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:8px}
+.tag{font-size:14px;padding:4px 10px;border-radius:999px;background:var(--bg);border:1px solid var(--line);white-space:nowrap}
+.play{margin-top:10px;display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:14px;background:var(--cobalt);color:#fff;font-weight:600;box-shadow:0 4px 0 var(--cobalt2)}
 </style>
+<main class="band" id="games">
+  <div class="in">
+    <h2>Games</h2>
+    <p class="sec-sub">More games are on the way. Every game works the same way: start, share, play.</p>
+    <div class="shelf">
+      <a class="game" href="drop-four/">
+        <div class="art d4"><svg viewBox="0 0 200 170" aria-hidden="true"><rect x="8" y="8" width="184" height="154" rx="16" fill="#1f4fd1" stroke="#0e2f8a" stroke-width="4"/>
+          <g id="g4"></g></svg></div>
+        <div class="gbody"><h3>Drop Four</h3><p>Drop discs and line up four in a row, across, down or diagonally, before your friend does.</p>
+          <div class="tags"><span class="tag">2 players</span><span class="tag">About 5 min</span><span class="tag">Ages 6+</span></div>
+          <span class="play">Play Drop Four</span></div>
+      </a>
+      <a class="game" href="dots/">
+        <div class="art db"><svg viewBox="0 0 170 170" aria-hidden="true"><g id="gd"></g></svg></div>
+        <div class="gbody"><h3>Dots and Boxes</h3><p>Take turns drawing lines between dots. Close a box to claim it and go again. Most boxes wins.</p>
+          <div class="tags"><span class="tag">2 players</span><span class="tag">3 board sizes</span><span class="tag">Ages 6+</span></div>
+          <span class="play">Play Dots and Boxes</span></div>
+      </a>
+    </div>
+  </div>
+</main>
 
-  <section id="game">
-    <div class="bar">
-      <div class="pl redp" id="pR"><span class="d disc red"></span><div><div class="n" id="nR">Red</div><div class="s" id="sR">0 wins</div></div></div>
-      <div class="vs">vs</div>
-      <div class="pl yelp" id="pY"><span class="d disc yellow"></span><div><div class="n" id="nY">Yellow</div><div class="s" id="sY">0 wins</div></div></div>
-    </div>
-    <p class="status" id="status" aria-live="polite">Loading…</p>
-    <div class="board" id="board" role="grid" aria-label="Game board"></div>
-    <div class="acts">
-      <button class="btn" id="again" hidden>Play again</button>
-      <button class="btn ghost" id="leave">Leave game</button>
-    </div>
-    <div class="codebox" id="codebox" hidden>
-      <span><span class="dot" id="conn"></span>Game code</span><b id="codeShow"></b>
-      <button class="btn small" id="share">Share link</button><button class="btn ghost small" id="copy">Copy link</button>
-    </div>
-  </section>
-</div>
+<style>
+.how{border-top:1px solid var(--line)}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:20px;padding:0;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;padding-left:56px;position:relative}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:42px;height:42px;border-radius:50%;background:var(--yel);color:#3a2a00;font-weight:700;display:grid;place-items:center;font-size:20px}
+.steps b{display:block;font-size:19px}
+.steps span{color:var(--muted)}
+.tip{margin-top:26px;color:var(--muted);font-size:15px;max-width:60em}
+footer{padding:22px max(5vw,16px) 36px;color:var(--muted);font-size:14px;text-align:center}
+@media(max-width:700px){.steps{grid-template-columns:1fr}}
+</style>
+<section class="band how">
+  <div class="in">
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li><b>Start a game</b><span>Pick a game and tap Start an online game.</span></li>
+      <li><b>Share the link</b><span>Tap Share link and text it. Then come back to the game and keep it open.</span></li>
+      <li><b>Play</b><span>Your friend opens the link and taps Join. Moves show up on both phones.</span></li>
+    </ol>
+    <p class="tip">Works over WiFi or cellular. If a game won’t connect, try switching one phone to cellular. Playing side by side? Every game also has Pass and play on one phone.</p>
+  </div>
+</section>
+<footer>Netspecs Game Night · Made in Lacey, WA</footer>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script>
 {
-const COLS=7,ROWS=6,$=id=>document.getElementById(id);
-const ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789',PREFIX='dropfour-netspecs-';
-let peer=null,conn=null,mode=null,code='',isHost=false;
-let st={g:0,moves:[]};           // shared game: move list, red = host
-let myName='',oppName='';
-const score={red:0,yellow:0};let counted=new Set(),lastLen=0;
-
-try{$('nick').value=localStorage.getItem('d4name')||''}catch(e){}
-const nick=()=>($('nick').value.trim().slice(0,16)||'Player');
-const saveName=()=>{try{localStorage.setItem('d4name',$('nick').value.trim())}catch(e){}};
-
-/* board */
-const BOARD=$('board');
-BOARD.innerHTML=Array.from({length:COLS},(_,c)=>`<button class="col" data-c="${c}" aria-label="Column ${c+1}">${Array.from({length:ROWS},(_,r)=>`<div class="cell"><div class="hole" id="h${r}${c}"></div></div>`).join('')}</button>`).join('');
-const starterOf=g=>g%2===0?'red':'yellow';
-function build(seq,starter){
-  const b=Array.from({length:ROWS},()=>Array(COLS).fill(null)),other=starter==='red'?'yellow':'red';
-  let win=null,last=null,n=0;
-  for(let i=0;i<seq.length&&!win;i++){
-    const c=seq[i];if(!Number.isInteger(c)||c<0||c>=COLS)break;
-    let r=ROWS-1;while(r>=0&&b[r][c])r--;if(r<0)break;
-    const col=i%2===0?starter:other;b[r][c]=col;last={r,c};n++;win=checkWin(b,r,c,col);
-  }
-  return{b,n,last,win,winner:win?b[last.r][last.c]:null,draw:!win&&n===ROWS*COLS,next:n%2===0?starter:other};
-}
-function checkWin(b,r,c,col){
-  for(const[dr,dc]of[[0,1],[1,0],[1,1],[1,-1]]){
-    const cells=[[r,c]];
-    for(const s of[1,-1]){let rr=r+dr*s,cc=c+dc*s;while(rr>=0&&rr<ROWS&&cc>=0&&cc<COLS&&b[rr][cc]===col){cells.push([rr,cc]);rr+=dr*s;cc+=dc*s}}
-    if(cells.length>=4)return cells;
-  }return null;
-}
-const mySeat=()=>mode==='local'?null:(isHost?'red':'yellow');
-const cur=()=>build(st.moves,starterOf(st.g));
-
-function render(){
-  if(!mode)return;
-  const s=cur(),winSet=new Set((s.win||[]).map(([r,c])=>r+'-'+c));
-  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
-    const h=$('h'+r+c),v=s.b[r][c];let d=h.firstChild;
-    if(!v){if(d)d.remove();continue}
-    if(!d||!d.classList.contains(v)){
-      h.innerHTML='';d=document.createElement('div');d.className='disc '+v;
-      if(s.n>lastLen&&s.last&&s.last.r===r&&s.last.c===c){d.classList.add('drop');d.style.setProperty('--h',r+1)}
-      h.appendChild(d);
-    }
-    d.classList.toggle('win',winSet.has(r+'-'+c));
-  }
-  lastLen=s.n;
-  const key=code+':'+st.g;if(s.winner&&!counted.has(key)){counted.add(key);score[s.winner]++}
-  $('sR').textContent=score.red+(score.red===1?' win':' wins');$('sY').textContent=score.yellow+(score.yellow===1?' win':' wins');
-  let nR='Red',nY='Yellow';
-  if(mode==='online'){const me=(myName||'You')+' (you)',th=conn?(oppName||'Friend'):'Waiting…';if(isHost){nR=me;nY=th}else{nY=me;nR=th}}
-  $('nR').textContent=nR;$('nY').textContent=nY;
-  const over=!!(s.winner||s.draw);
-  $('pR').classList.toggle('on',!over&&s.next==='red');$('pY').classList.toggle('on',!over&&s.next==='yellow');
-  const nm=c=>(c==='red'?nR:nY).replace(' (you)','');
-  let msg;
-  if(mode==='online'&&!conn)msg=isHost?'Share the link, then come back here and keep this screen open':$('status').textContent;
-  else if(s.winner)msg=mode==='online'?(s.winner===mySeat()?'You win! 🎉':nm(s.winner)+' wins'):nm(s.winner)+' wins! 🎉';
-  else if(s.draw)msg='Board full — it’s a draw';
-  else if(mode==='online')msg=s.next===mySeat()?'Your turn — tap a column':nm(s.next)+' is thinking…';
-  else msg=nm(s.next)+'’s turn';
-  $('status').textContent=msg;$('again').hidden=!over;
-  BOARD.dataset.live=canMove(s)?'1':'';
-}
-function canMove(s){if(s.winner||s.draw)return false;if(mode==='local')return true;return !!(conn&&s.next===mySeat())}
-
-/* network */
-function send(o){try{if(conn&&conn.open)conn.send(o)}catch(e){}}
-const sendState=()=>send({t:'state',g:st.g,moves:st.moves});
-function onData(d){
-  if(!d||typeof d!=='object')return;
-  if(d.t==='hello'){oppName=typeof d.name==='string'?d.name.slice(0,16):'';if(isHost)sendState();render();return}
-  if(d.t==='state'){
-    const g=Number.isInteger(d.g)&&d.g>=0?d.g:-1,m=Array.isArray(d.moves)?d.moves.slice(0,42).filter(Number.isInteger):null;
-    if(g<0||!m)return;
-    const prefix=st.moves.every((v,i)=>m[i]===v);
-    if(g>st.g||(g===st.g&&m.length>st.moves.length&&prefix)||(!isHost&&g===st.g&&!prefix)){
-      if(g!==st.g){lastLen=0;clearHoles()}
-      st={g,moves:m};render();
-    }
-  }
-}
-let tries=0,retryT=null,hostOpened=false;
-function wire(c){
-  conn=c;
-  c.on('open',()=>{tries=0;send({t:'hello',name:myName});sendState();render()});
-  c.on('data',onData);
-  c.on('close',()=>{if(conn!==c)return;conn=null;oppName='';render();
-    if(!isHost&&mode==='online'){$('status').textContent='Connection dropped — reconnecting…';schedule(2000)}});
-  c.on('error',()=>{});
-}
-function newPeer(id){
-  return new Peer(id,{debug:0,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]}});
-}
-function noLib(){if(typeof Peer!=='undefined')return false;$('lobbyNote').textContent='Couldn’t load the connection library. Check your internet and reload.';return true}
-function host(){
-  if(noLib())return;
-  isHost=true;let c='';const a=new Uint32Array(4);crypto.getRandomValues(a);for(const x of a)c+=ALPH[x%ALPH.length];
-  code=c;hostOpened=false;startGame('online');$('status').textContent='Setting up your game…';hostWith();
-}
-function hostWith(){
-  try{peer&&peer.destroy()}catch(e){}
-  const p=newPeer(PREFIX+code);peer=p;
-  p.on('open',()=>{hostOpened=true;showCode();render()});
-  p.on('connection',nc=>{if(conn&&conn.open){nc.on('open',()=>{nc.send({t:'full'});setTimeout(()=>nc.close(),300)});return}wire(nc)});
-  p.on('error',e=>{if(peer!==p)return;
-    if(e.type==='unavailable-id'){
-      if(!hostOpened){host();return}          // brand-new code clashed: pick another
-      $('status').textContent='Reconnecting your game…';clearTimeout(retryT);retryT=setTimeout(hostWith,3000);return}
-    if(['network','server-error','socket-error','socket-closed'].includes(e.type)){$('status').textContent='Reconnecting…';clearTimeout(retryT);retryT=setTimeout(hostWith,3000);return}
-  });
-  p.on('disconnected',()=>{if(peer===p&&!document.hidden){try{p.reconnect()}catch(e){}}});
-}
-function join(c){
-  if(noLib())return;
-  isHost=false;code=c;tries=0;startGame('online');showCode();$('status').textContent='Connecting to your friend…';
-  const p=newPeer();peer=p;
-  p.on('open',tryConnect);
-  p.on('error',e=>{if(peer!==p)return;
-    if(e.type==='peer-unavailable'){
-      if(tries<40){$('status').textContent='Looking for game '+code+'… ask your friend to keep the game open on their screen';schedule(3000)}
-      else $('status').textContent='Couldn’t find game '+code+'. Ask your friend to start a new game and share the link again.';
-      return}
-    if(['network','server-error','socket-error','socket-closed'].includes(e.type)){$('status').textContent='Reconnecting…';schedule(3000)}
-  });
-  p.on('disconnected',()=>{if(peer===p&&!document.hidden){try{p.reconnect()}catch(e){}}});
-}
-function schedule(ms){clearTimeout(retryT);retryT=setTimeout(tryConnect,ms)}
-function tryConnect(){
-  if(isHost||mode!=='online'||!peer||(conn&&conn.open))return;
-  if(peer.destroyed){join(code);return}
-  if(peer.disconnected){try{peer.reconnect()}catch(e){}schedule(2000);return}
-  tries++;const nc=peer.connect(PREFIX+code,{reliable:true});wire(nc);
-  nc.on('data',d=>{if(d&&d.t==='full'){tries=99;$('status').textContent='That game already has two players.'}});
-}
-document.addEventListener('visibilitychange',()=>{
-  if(document.hidden||mode!=='online'||!peer)return;
-  if(isHost){if(peer.destroyed)hostWith();else if(peer.disconnected){try{peer.reconnect()}catch(e){hostWith()}}}
-  else if(!(conn&&conn.open))schedule(300);
-});
-const link=()=>location.origin+location.pathname+'?g='+code;
-function showCode(){$('codeShow').textContent=code;$('codebox').hidden=false}
-function clearHoles(){for(const h of BOARD.querySelectorAll('.hole'))h.innerHTML=''}
-function startGame(m){
-  saveName();myName=nick();mode=m;st={g:0,moves:[]};lastLen=0;counted=new Set();score.red=score.yellow=0;oppName='';
-  $('lobby').style.display='none';$('game').style.display='block';clearHoles();render();
-}
-function leave(){
-  clearTimeout(retryT);mode=null;try{conn&&conn.close()}catch(e){}try{peer&&peer.destroy()}catch(e){}
-  conn=null;peer=null;mode=null;$('game').style.display='none';$('lobby').style.display='block';$('codebox').hidden=true;
-  history.replaceState(null,'',location.pathname);
-}
-
-/* input */
-BOARD.addEventListener('click',e=>{
-  const col=e.target.closest('.col');if(!col)return;const c=+col.dataset.c,s=cur();
-  if(!canMove(s)||s.b[0][c])return;
-  st={g:st.g,moves:[...st.moves,c]};sendState();render();
-});
-BOARD.addEventListener('pointerover',e=>{const col=e.target.closest('.col');for(const x of BOARD.children)x.classList.toggle('hot',x===col&&!!BOARD.dataset.live)});
-BOARD.addEventListener('pointerleave',()=>{for(const x of BOARD.children)x.classList.remove('hot')});
-$('again').addEventListener('click',()=>{st={g:st.g+1,moves:[]};lastLen=0;clearHoles();sendState();render()});
-$('create').addEventListener('click',host);
-$('join').addEventListener('click',()=>{const c=$('code').value.trim().toUpperCase();
-  if(!/^[A-Z0-9]{4}$/.test(c)){$('lobbyNote').textContent='Enter the 4-letter code from your friend’s screen.';$('code').focus();return}join(c)});
-$('code').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click()});
-$('local').addEventListener('click',()=>{code='local';isHost=false;$('codebox').hidden=true;startGame('local')});
-$('leave').addEventListener('click',leave);
-$('copy').addEventListener('click',()=>{navigator.clipboard.writeText(link()).then(()=>{$('copy').textContent='Copied!';setTimeout(()=>$('copy').textContent='Copy link',1500)},()=>{$('copy').textContent=link()})});
-$('share').addEventListener('click',()=>{
-  if(navigator.share)navigator.share({title:'Drop Four',text:'Play Drop Four with me! Game code '+code,url:link()}).catch(()=>{});
-  else $('copy').click();
-});
-if(!navigator.share)$('share').hidden=true;
-
-/* auto-join from shared link */
-const q=new URLSearchParams(location.search).get('g');
-if(q&&/^[A-Za-z0-9]{4}$/.test(q)){$('code').value=q.toUpperCase();
-  $('lobbyNote').textContent='You’ve been invited! Type your name and tap Join.';$('nick').focus()}
+/* Mini boards for the game boxes */
+const R='#e63946',Y='#ffc93c',E='#dbe8f7';
+const d4=[[E,E,E,E,E,E,E],[E,E,E,E,E,E,E],[E,E,E,Y,E,E,E],[E,E,R,Y,E,E,E],[E,R,Y,R,E,E,E],[R,Y,R,Y,R,E,Y]];
+document.getElementById('g4').innerHTML=d4.map((row,r)=>row.map((c,i)=>`<circle cx="${30+i*23.3}" cy="${30+r*22}" r="8.5" fill="${c}"/>`).join('')).join('');
+const P=25,S=40,lines=[[0,0,0,1,R],[0,0,1,0,'#2466d8'],[0,1,1,1,R],[1,0,1,1,R],[1,1,1,2,'#2466d8'],[0,2,0,3,R],[2,2,3,2,'#2466d8'],[2,3,3,3,'#2466d8'],[1,3,2,3,R],[3,0,3,1,R]];
+let s=`<rect x="${P+4}" y="${P+4}" width="${S-8}" height="${S-8}" rx="4" fill="${R}" opacity=".25"/>`;
+for(const[r1,c1,r2,c2,col]of lines)s+=`<line x1="${P+c1*S}" y1="${P+r1*S}" x2="${P+c2*S}" y2="${P+r2*S}" stroke="${col}" stroke-width="6" stroke-linecap="round"/>`;
+for(let r=0;r<4;r++)for(let c=0;c<4;c++)s+=`<circle cx="${P+c*S}" cy="${P+r*S}" r="5" fill="#1b2433"/>`;
+document.getElementById('gd').innerHTML=s;
 }
 </script>
 </body>

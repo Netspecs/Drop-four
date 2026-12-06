@@ -1,13 +1,21 @@
-# Drop Four
+# Netspecs Game Night
 
-A two-player Connect Four game that runs in any phone browser. iPhone and Android can play each other.
+Two-player games that run in any phone browser. iPhone and Android play together.
 
 **Play:** https://netspecs.github.io/Drop-four/
 
-1. Tap **Start an online game**, then **Share link**.
-2. Your friend opens the link and taps **Join**.
-3. Take turns dropping discs. First to four in a row wins.
+| Game | Folder |
+|---|---|
+| Drop Four | `drop-four/` |
+| Dots and Boxes | `dots/` |
 
-Players connect over the internet (WiFi or cellular) using WebRTC through PeerJS. **Pass and play** works on one phone with no connection.
+## How it works
+Start a game, tap **Share link**, and your friend opens it and taps **Join**. Phones connect directly over WebRTC using PeerJS. Every game also has **Pass and play** on one phone.
 
-Single file (`index.html`), no build step. Hosted on GitHub Pages.
+## Adding a game
+1. Make a folder with an `index.html`.
+2. Load PeerJS and `../shared/net.js`, then create `GameNet({ prefix: 'yourgame-netspecs-', maxMoves, onChange, onReset })`.
+3. Keep the game as `{ g: round, moves: [...] }` and rebuild the board from the move list. The host is player 1.
+4. Add a card for it on the landing page (`index.html`).
+
+To add a relay (TURN) server for strict networks, set `window.GAMES_TURN` before `net.js` loads.
