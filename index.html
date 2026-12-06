@@ -44,7 +44,7 @@ h1 span{color:var(--yel)}
     <div>
       <p class="brand">Netspecs Game Night</p>
       <h1>Pick a game. Send a link. <span>Play together.</span></h1>
-      <p class="lede">Two-player games that run right in the browser. iPhone and Android play together, nothing to install.</p>
+      <p class="lede">Games for 2 to 6 players that run right in the browser. iPhone and Android play together, nothing to install.</p>
       <a class="cta" href="#games">Choose a game</a>
     </div>
     <svg class="phones" viewBox="0 0 420 320" aria-hidden="true">
@@ -84,6 +84,9 @@ h2{font-size:clamp(28px,4vw,38px);line-height:1.1;margin:0 0 6px}
 .art svg{height:150px;width:auto}
 .art.d4{background:linear-gradient(180deg,#2a5ee0,#173da6)}
 .art.db{background:#fbfcff repeating-linear-gradient(transparent 0 23px,#d9e4f5 23px 24px)}
+.art.fs{background:radial-gradient(ellipse at 50% 120%,#0f6f86,#0a1a33 70%)}
+.art.cc{background:radial-gradient(ellipse at 50% 60%,#1f8a5c,#0b2a1f 75%)}
+.new{font-size:13px;font-weight:700;background:var(--yel);color:#3a2a00;border-radius:999px;padding:2px 9px;margin-left:8px;vertical-align:3px}
 .gbody{padding:18px 20px 20px;display:flex;flex-direction:column;gap:8px;flex:1}
 .gbody h3{margin:0;font-size:24px;line-height:1.1}
 .gbody p{margin:0;color:var(--muted)}
@@ -96,6 +99,32 @@ h2{font-size:clamp(28px,4vw,38px);line-height:1.1;margin:0 0 6px}
     <h2>Games</h2>
     <p class="sec-sub">More games are on the way. Every game works the same way: start, share, play.</p>
     <div class="shelf">
+      <a class="game" href="clash/">
+        <div class="art cc"><svg viewBox="0 0 220 170" aria-hidden="true">
+          <ellipse cx="110" cy="150" rx="90" ry="10" fill="#000" opacity=".3"/>
+          <g transform="translate(110 150)">
+            <g transform="rotate(-24) translate(-26 -118)"><rect width="52" height="78" rx="7" fill="#fdfaf2"/><rect x="4" y="4" width="44" height="70" rx="5" fill="#e5383b"/><circle cx="26" cy="39" r="17" fill="#fdfaf2"/><text x="26" y="47" text-anchor="middle" font-family="Fredoka,sans-serif" font-weight="700" font-size="22" fill="#e5383b">7</text></g>
+            <g transform="rotate(-8) translate(-26 -122)"><rect width="52" height="78" rx="7" fill="#fdfaf2"/><rect x="4" y="4" width="44" height="70" rx="5" fill="#f4b400"/><circle cx="26" cy="39" r="17" fill="#fdfaf2"/><text x="26" y="47" text-anchor="middle" font-family="Fredoka,sans-serif" font-weight="700" font-size="18" fill="#f4b400">+2</text></g>
+            <g transform="rotate(8) translate(-26 -122)"><rect width="52" height="78" rx="7" fill="#fdfaf2"/><rect x="4" y="4" width="44" height="70" rx="5" fill="#2fa84f"/><circle cx="26" cy="39" r="17" fill="#fdfaf2"/><circle cx="26" cy="39" r="9" fill="none" stroke="#2fa84f" stroke-width="3.5"/><line x1="20" y1="45" x2="32" y2="33" stroke="#2fa84f" stroke-width="3.5"/></g>
+            <g transform="rotate(24) translate(-26 -118)"><rect width="52" height="78" rx="7" fill="#fdfaf2"/><rect x="4" y="4" width="44" height="70" rx="5" fill="#1b1b22"/><circle cx="26" cy="39" r="17" fill="#fdfaf2"/>
+              <path d="M26 39 L26 26 A13 13 0 0 1 39 39Z" fill="#e5383b"/><path d="M26 39 L39 39 A13 13 0 0 1 26 52Z" fill="#f4b400"/><path d="M26 39 L26 52 A13 13 0 0 1 13 39Z" fill="#2fa84f"/><path d="M26 39 L13 39 A13 13 0 0 1 26 26Z" fill="#1e6fd9"/></g>
+          </g></svg></div>
+        <div class="gbody"><h3>Color Clash<span class="new">New · 3D</span></h3><p>Match the colour or symbol and empty your hand first. Skips, reverses, +2s and wilds. Fill empty seats with computer players.</p>
+          <div class="tags"><span class="tag">2–6 players</span><span class="tag">About 10 min</span><span class="tag">Ages 7+</span></div>
+          <span class="play">Play Color Clash</span></div>
+      </a>
+      <a class="game" href="fleet/">
+        <div class="art fs"><svg viewBox="0 0 220 170" aria-hidden="true">
+          <g transform="translate(110 92) scale(1 .55) rotate(45)"><rect x="-62" y="-62" width="124" height="124" fill="#0e3550" opacity=".85" stroke="#7fd3ff" stroke-width="2.5"/>
+            <g stroke="#7fd3ff" stroke-opacity=".45" stroke-width="1.2"><path d="M-37.2-62v124M-12.4-62v124M12.4-62v124M37.2-62v124M-62-37.2h124M-62-12.4h124M-62 12.4h124M-62 37.2h124"/></g>
+            <rect x="-56" y="-31" width="70" height="13" rx="6" fill="#9aa9b8"/><rect x="20" y="-56" width="13" height="46" rx="6" fill="#9aa9b8"/><rect x="-31" y="19" width="45" height="13" rx="6" fill="#9aa9b8"/>
+            <circle cx="-6" cy="-25" r="5" fill="#ff5a1f"/><circle cx="26" cy="-30" r="5" fill="#ff5a1f"/><circle cx="44" cy="44" r="4.5" fill="#f2f6ff"/><circle cx="-44" cy="44" r="4.5" fill="#f2f6ff"/><circle cx="44" cy="0" r="4.5" fill="#f2f6ff"/></g>
+          <g fill="#ffb347"><circle cx="96" cy="66" r="6" opacity=".9"/><circle cx="133" cy="56" r="5" opacity=".9"/></g>
+          <path d="M30 40 Q 70 0 96 60" fill="none" stroke="#ffe9a8" stroke-width="2" stroke-dasharray="4 5"/></svg></div>
+        <div class="gbody"><h3>Fleet Strike<span class="new">New · 3D</span></h3><p>Hide your fleet on a 3D ocean, then trade shots until one navy is sunk. Play a friend or the computer.</p>
+          <div class="tags"><span class="tag">2 players</span><span class="tag">About 10 min</span><span class="tag">Ages 7+</span></div>
+          <span class="play">Play Fleet Strike</span></div>
+      </a>
       <a class="game" href="drop-four/">
         <div class="art d4"><svg viewBox="0 0 200 170" aria-hidden="true"><rect x="8" y="8" width="184" height="154" rx="16" fill="#1f4fd1" stroke="#0e2f8a" stroke-width="4"/>
           <g id="g4"></g></svg></div>

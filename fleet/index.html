@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fleet Strike</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: tense, nautical, quick to read — a night engagement at sea
+   IDEA: a naval plotting table floating on a live ocean
+   PICTURE: full-screen 3D sea with two grids, ships, shell arcs, splashes and fires
+   COLOUR and TYPE: deep night navy and sea teal, signal orange for hits, white for misses; Barlow Condensed
+   LAYOUT: the sea fills the screen; a slim status bar on top, controls on the bottom */
+:root{--ink:#eaf3ff;--muted:#9db3cc;--panel:rgba(8,20,38,.78);--line:rgba(160,200,255,.22);--hit:#ff7a2e;--sea:#0f6f86;--ok:#35d0a0}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#061224;color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+button,input{font:inherit}
+canvas#sea{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.btn{min-height:46px;padding:0 18px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:var(--hit);color:#1d0a00;font-weight:700;cursor:pointer;letter-spacing:.2px}
+.btn.ghost{background:var(--panel);color:var(--ink);border-color:var(--line)}
+.btn.on{background:var(--ink);color:#08152a}
+.btn:focus-visible,input:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
+.btn[disabled]{opacity:.45;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="sea" aria-label="3D sea battle board"></canvas>
+
+<style>
+#lobby{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 50% 30%,rgba(6,18,36,.35),rgba(6,18,36,.85));overflow:auto}
+.card{width:min(440px,100%);background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:20px;padding:22px}
+.back{display:inline-block;color:var(--muted);text-decoration:none;font-weight:600;margin-bottom:6px;padding:6px 0}
+h1{font:700 clamp(40px,10vw,54px)/1 "Barlow Condensed",sans-serif;margin:0 0 6px;letter-spacing:.5px}
+h1 span{color:var(--hit)}
+.sub{color:var(--muted);margin:0 0 18px}
+label{display:block;font-weight:600;margin:0 0 6px}
+input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:var(--ink);font-size:17px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>input{flex:1 1 140px}
+.stack>*+*{margin-top:14px}.full{width:100%}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:14px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.note{font-size:14px;color:var(--muted);margin:4px 0 0}
+</style>
+<div id="lobby">
+  <div class="card stack">
+    <div><a class="back" href="../">← All games</a>
+      <h1>Fleet <span>Strike</span></h1>
+      <p class="sub">Hide your fleet. Hunt theirs. First to sink every ship wins.</p></div>
+    <div><label for="nick">Your name</label><input id="nick" maxlength="16" placeholder="e.g. Jack" autocomplete="off"></div>
+    <button class="btn full" id="create">Start an online game</button>
+    <div class="or">or join your friend</div>
+    <div><label for="code">Game code</label>
+      <div class="row"><input id="code" maxlength="4" placeholder="4 letters" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:4px"><button class="btn" id="join">Join</button></div></div>
+    <div class="or">solo</div>
+    <button class="btn ghost full" id="solo">Play against the computer</button>
+    <p class="note" id="lobbyNote">Start a game, tap <b>Share link</b> and send it. Your friend opens it and taps Join.</p>
+  </div>
+</div>
+
+<style>
+#hud{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;display:none;flex-direction:column;gap:8px;pointer-events:none}
+.bar{display:flex;gap:8px;align-items:stretch;pointer-events:auto}
+.side{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:6px 10px;transition:border-color .2s}
+.side.on{border-color:var(--hit)}
+.side .n{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pips{display:flex;gap:4px;margin-top:4px;flex-wrap:wrap}
+.pip{height:7px;border-radius:4px;background:var(--ok)}.pip.dead{background:#3b4a60}
+.side.r{text-align:right}.side.r .pips{justify-content:flex-end}
+#status{align-self:center;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 16px;font-weight:700;text-align:center;max-width:100%}
+#codebox{align-self:center;display:none;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:6px 8px 6px 14px;pointer-events:auto;color:var(--muted);font-size:14px}
+#codebox b{color:var(--ink);font-size:20px;letter-spacing:4px}
+#codebox .btn{min-height:38px;padding:0 12px;font-size:14px}
+#dock{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(env(safe-area-inset-bottom) + 12px);display:none;gap:8px;justify-content:center;flex-wrap:wrap}
+#flash{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%) scale(.8);font:700 clamp(40px,12vw,72px)/1 "Barlow Condensed",sans-serif;text-shadow:0 4px 30px rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;text-align:center;white-space:nowrap}
+#flash.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#flash small{display:block;font-size:.4em;color:var(--ink)}
+.hint{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 76px);transform:translateX(-50%);color:var(--muted);font-size:14px;background:var(--panel);padding:4px 12px;border-radius:999px;display:none;white-space:nowrap}
+</style>
+<div id="hud">
+  <div class="bar">
+    <div class="side" id="sMe"><div class="n" id="nMe">You</div><div class="pips" id="pMe"></div></div>
+    <div class="side r" id="sOpp"><div class="n" id="nOpp">Opponent</div><div class="pips" id="pOpp"></div></div>
+  </div>
+  <div id="status" aria-live="polite">Loading…</div>
+  <div id="codebox"><span>Code</span><b id="codeShow"></b><button class="btn" id="share">Share link</button><button class="btn ghost" id="copy">Copy</button></div>
+</div>
+<div id="flash"></div>
+<div class="hint" id="hint"></div>
+<div id="dock"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script src="../shared/config.js"></script>
+<script src="../shared/room.js"></script>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+const $=id=>document.getElementById(id);
+const N=10,FLEET=[['Carrier',5],['Cruiser',4],['Frigate',3],['Submarine',3],['Patrol boat',2]];
+const key=(r,c)=>r+','+c;
+const cellsOf=s=>Array.from({length:s.len},(_,i)=>s.v?[s.r+i,s.c]:[s.r,s.c+i]);
+function fits(ships,s,skip){for(const[r,c]of cellsOf(s))if(r<0||c<0||r>=N||c>=N)return false;
+  const taken=new Set();ships.forEach((o,i)=>{if(i!==skip)for(const[r,c]of cellsOf(o))taken.add(key(r,c))});
+  return cellsOf(s).every(([r,c])=>!taken.has(key(r,c)))}
+function randomFleet(){for(;;){const ships=[];let ok=true;
+  for(const[name,len]of FLEET){let placed=false;for(let t=0;t<200&&!placed;t++){const v=Math.random()<.5,s={name,len,v,r:Math.floor(Math.random()*(v?N-len+1:N)),c:Math.floor(Math.random()*(v?N:N-len+1))};if(fits(ships,s,-1)){ships.push(s);placed=true}}if(!placed){ok=false;break}}
+  if(ok)return ships}}
+function validFleet(sh){if(!Array.isArray(sh)||sh.length!==FLEET.length)return null;const out=[];
+  for(let i=0;i<FLEET.length;i++){const s=sh[i]||{},o={name:FLEET[i][0],len:FLEET[i][1],v:!!s.v,r:s.r|0,c:s.c|0};if(!fits(out,o,-1))return null;out.push(o)}return out}
+const sunkShips=(ships,shots)=>ships.filter(s=>cellsOf(s).every(([r,c])=>shots[key(r,c)]==='hit'));
+
+/* =================== HOST GAME LOGIC =================== */
+let G=null;
+function newGame(round){G={phase:'wait',round:round||0,seats:[],fleets:{},ready:{},shots:{},turn:null,winner:null,last:null};}
+function seat(){const ids=room.players.map(p=>p.id);G.seats=ids.slice(0,2)}
+function other(id){return G.seats.find(x=>x!==id)}
+function startPlacing(){G.phase='place';G.fleets={};G.ready={};G.shots={};G.winner=null;G.last=null;
+  for(const id of G.seats){G.shots[id]={};const p=room.players.find(x=>x.id===id);if(p&&p.bot){G.fleets[id]=randomFleet();G.ready[id]=true}}}
+function onPlayers(){if(!G)return;seat();if(G.phase==='wait'&&G.seats.length===2)startPlacing()}
+function onAction(pid,a){
+  if(!G||!a||!G.seats.includes(pid))return;
+  if(a.k==='ready'&&G.phase==='place'){const f=validFleet(a.ships);if(!f)return;G.fleets[pid]=f;G.ready[pid]=true;
+    if(G.seats.every(id=>G.ready[id])){G.phase='battle';G.turn=G.seats[G.round%2]}}
+  else if(a.k==='unready'&&G.phase==='place'){G.ready[pid]=false}
+  else if(a.k==='fire'&&G.phase==='battle'&&G.turn===pid){
+    const r=a.r|0,c=a.c|0;if(r<0||c<0||r>=N||c>=N||G.shots[pid][key(r,c)])return;
+    const opp=other(pid),hitShip=G.fleets[opp].find(s=>cellsOf(s).some(([x,y])=>x===r&&y===c));
+    G.shots[pid][key(r,c)]=hitShip?'hit':'miss';
+    const sunk=hitShip&&cellsOf(hitShip).every(([x,y])=>G.shots[pid][key(x,y)]==='hit')?hitShip.name:null;
+    G.last={by:pid,r,c,res:hitShip?'hit':'miss',sunk,n:(G.last?G.last.n:0)+1};
+    if(sunkShips(G.fleets[opp],G.shots[pid]).length===FLEET.length){G.phase='over';G.winner=pid}
+    else G.turn=opp;
+  }
+  else if(a.k==='again'&&G.phase==='over'){G.round++;startPlacing()}
+  else return;
+  room.broadcast();botTick();
+}
+function viewFor(pid){
+  if(!G)return null;const opp=G.seats.find(x=>x!==pid)||null;
+  return{phase:G.phase,round:G.round,me:pid,opp,turn:G.turn,winner:G.winner,last:G.last,
+    myFleet:G.fleets[pid]||null,ready:!!G.ready[pid],oppReady:opp?!!G.ready[opp]:false,
+    myShots:G.shots[pid]||{},theirShots:opp?(G.shots[opp]||{}):{},
+    oppSunk:opp&&G.fleets[opp]?sunkShips(G.fleets[opp],G.shots[pid]||{}):[],
+    mySunk:G.fleets[pid]&&opp?sunkShips(G.fleets[pid],G.shots[opp]||{}).map(s=>s.name):[]};
+}
+let botT=null;
+function botTick(){clearTimeout(botT);if(!G||G.phase!=='battle')return;const p=room.players.find(x=>x.id===G.turn);if(!p||!p.bot)return;
+  botT=setTimeout(()=>{const t=botTarget(G.turn);if(t)onAction(G.turn,{k:'fire',r:t[0],c:t[1]})},1100)}
+function botTarget(id){const shots=G.shots[id],opp=other(id),sunk=new Set();
+  for(const s of sunkShips(G.fleets[opp],shots))for(const[r,c]of cellsOf(s))sunk.add(key(r,c));
+  const free=(r,c)=>r>=0&&c>=0&&r<N&&c<N&&!shots[key(r,c)];
+  const hits=Object.keys(shots).filter(k=>shots[k]==='hit'&&!sunk.has(k)).map(k=>k.split(',').map(Number));
+  if(hits.length){
+    for(const[r,c]of hits)for(const[dr,dc]of[[0,1],[1,0]]){
+      if(shots[key(r+dr,c+dc)]==='hit'&&!sunk.has(key(r+dr,c+dc))){
+        let a=[r,c];while(shots[key(a[0]-dr,a[1]-dc)]==='hit')a=[a[0]-dr,a[1]-dc];
+        let b=[r,c];while(shots[key(b[0]+dr,b[1]+dc)]==='hit')b=[b[0]+dr,b[1]+dc];
+        const opts=[[a[0]-dr,a[1]-dc],[b[0]+dr,b[1]+dc]].filter(([x,y])=>free(x,y));if(opts.length)return opts[Math.floor(Math.random()*opts.length)]}}
+    const opts=[];for(const[r,c]of hits)for(const[dr,dc]of[[0,1],[1,0],[0,-1],[-1,0]])if(free(r+dr,c+dc))opts.push([r+dr,c+dc]);
+    if(opts.length)return opts[Math.floor(Math.random()*opts.length)];
+  }
+  const all=[];for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(free(r,c)&&(r+c)%2===0)all.push([r,c]);
+  if(!all.length)for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(free(r,c))all.push([r,c]);
+  return all[Math.floor(Math.random()*all.length)];
+}
+
+/* =================== ROOM =================== */
+const room=GameRoom({prefix:'fleet-netspecs-',maxPlayers:2,onChange:()=>ui(),onAction,onPlayers:()=>onPlayers(),viewFor,canJoin:()=>!G||G.seats.length<2});
+
+/* =================== 3D SCENE =================== */
+const canvas=$('sea');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+const scene=new THREE.Scene();
+scene.background=new THREE.Color('#0a1a33');scene.fog=new THREE.Fog('#0a1a33',30,90);
+const camera=new THREE.PerspectiveCamera(45,1,.1,200);
+scene.add(new THREE.HemisphereLight('#9fc6ff','#06202c',1.1));
+const sun=new THREE.DirectionalLight('#ffe2b8',1.6);sun.position.set(-12,20,8);scene.add(sun);
+
+// ocean
+const oceanGeo=new THREE.PlaneGeometry(140,140,90,90);oceanGeo.rotateX(-Math.PI/2);
+const oceanBase=oceanGeo.attributes.position.array.slice();
+const ocean=new THREE.Mesh(oceanGeo,new THREE.MeshStandardMaterial({color:'#0d5e78',roughness:.35,metalness:.1,flatShading:true}));
+ocean.position.y=-.35;scene.add(ocean);
+function waves(t){const p=oceanGeo.attributes.position.array;
+  for(let i=0;i<p.length;i+=3){const x=oceanBase[i],z=oceanBase[i+2];p[i+1]=Math.sin(x*.35+t*1.1)*.18+Math.cos(z*.3+t*.8)*.16+Math.sin((x+z)*.7+t*1.7)*.06}
+  oceanGeo.attributes.position.needsUpdate=true;oceanGeo.computeVertexNormals()}
+
+// boards: mine at x=-7, theirs at x=+7
+const BX={me:-7,opp:7};
+const cellPos=(side,r,c)=>new THREE.Vector3(BX[side]+c-4.5,0,r-4.5);
+function makeBoard(side){
+  const g=new THREE.Group();g.position.x=BX[side];
+  const plate=new THREE.Mesh(new THREE.BoxGeometry(10.6,.12,10.6),new THREE.MeshStandardMaterial({color:side==='me'?'#0e3550':'#3a1420',transparent:true,opacity:.55,roughness:.6}));
+  plate.position.y=-.08;g.add(plate);
+  const pts=[];for(let i=0;i<=N;i++){pts.push(-5,0,i-5,5,0,i-5,i-5,0,-5,i-5,0,5)}
+  const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
+  const lines=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:side==='me'?'#7fd3ff':'#ffb38a',transparent:true,opacity:.55}));lines.position.y=.01;g.add(lines);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(7.6,.06,6,4),new THREE.MeshBasicMaterial({color:side==='me'?'#7fd3ff':'#ffb38a'}));rim.rotation.x=Math.PI/2;rim.rotation.z=Math.PI/4;rim.position.y=.02;g.add(rim);
+  const pick=new THREE.Mesh(new THREE.PlaneGeometry(10,10),new THREE.MeshBasicMaterial({visible:false}));pick.rotation.x=-Math.PI/2;pick.position.y=.05;pick.userData.side=side;g.add(pick);
+  scene.add(g);return{g,pick}}
+const boards={me:makeBoard('me'),opp:makeBoard('opp')};
+const dyn={me:new THREE.Group(),opp:new THREE.Group()};scene.add(dyn.me,dyn.opp);
+
+// ship model
+const hullMat=new THREE.MeshStandardMaterial({color:'#9aa9b8',roughness:.55,metalness:.35});
+const deckMat=new THREE.MeshStandardMaterial({color:'#5d6b7a',roughness:.7});
+const wreckMat=new THREE.MeshStandardMaterial({color:'#2a2522',roughness:.9});
+const selMat=new THREE.MeshStandardMaterial({color:'#ffd27a',roughness:.4,metalness:.2,emissive:'#5a3a00'});
+function shipMesh(s,mat){
+  const g=new THREE.Group(),L=s.len-.18;
+  const hull=new THREE.Mesh(new THREE.BoxGeometry(L,.34,.62),mat);hull.position.y=.12;g.add(hull);
+  const bow=new THREE.Mesh(new THREE.ConeGeometry(.31,.7,4),mat);bow.rotation.z=-Math.PI/2;bow.rotation.x=Math.PI/4;bow.scale.set(1,1,.98);bow.position.set(L/2+.2,.12,0);g.add(bow);
+  const deck=new THREE.Mesh(new THREE.BoxGeometry(L*.55,.28,.42),mat===hullMat?deckMat:mat);deck.position.set(-L*.08,.42,0);g.add(deck);
+  const bridge=new THREE.Mesh(new THREE.BoxGeometry(.4,.36,.32),mat===hullMat?deckMat:mat);bridge.position.set(-L*.12,.72,0);g.add(bridge);
+  for(let i=0;i<Math.min(3,s.len-1);i++){const t=new THREE.Mesh(new THREE.CylinderGeometry(.14,.16,.12,10),mat===hullMat?deckMat:mat);t.position.set(L*.3-i*.55,.34,0);if(i!==1)g.add(t);
+    const b=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,.45,6),mat===hullMat?deckMat:mat);b.rotation.z=Math.PI/2;b.position.set(L*.3-i*.55+.25,.38,0);if(i!==1)g.add(b)}
+  g.userData.ship=s;
+  const cs=cellsOf(s),a=cs[0],b=cs[cs.length-1];
+  g.position.set((a[1]+b[1])/2-4.5,0,(a[0]+b[0])/2-4.5);
+  if(s.v)g.rotation.y=-Math.PI/2;
+  return g}
+const pegGeo=new THREE.CylinderGeometry(.13,.13,.5,10),pegHit=new THREE.MeshStandardMaterial({color:'#ff5a1f',emissive:'#a12a00',roughness:.4}),pegMiss=new THREE.MeshStandardMaterial({color:'#f2f6ff',roughness:.6});
+const fireGeo=new THREE.SphereGeometry(.22,8,6),fireMat=new THREE.MeshBasicMaterial({color:'#ffb347',transparent:true,opacity:.85});
+const fires=[];
+function peg(hit){const m=new THREE.Mesh(pegGeo,hit?pegHit:pegMiss);m.position.y=hit?.55:.22;return m}
+
+// effects
+const fx=[];
+function splash(pos,hit){
+  const n=hit?26:16;
+  for(let i=0;i<n;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(hit?.09:.07,6,4),new THREE.MeshBasicMaterial({color:hit?(i%2?'#ffb347':'#ff5a1f'):'#e6f6ff',transparent:true}));
+    m.position.copy(pos);const a=Math.random()*Math.PI*2,sp=hit?2.4:1.6;
+    m.userData={v:new THREE.Vector3(Math.cos(a)*sp*Math.random(),2.5+Math.random()*2.5,Math.sin(a)*sp*Math.random()),life:1};scene.add(m);fx.push(m)}
+  const ring=new THREE.Mesh(new THREE.RingGeometry(.1,.25,24),new THREE.MeshBasicMaterial({color:hit?'#ffb347':'#ffffff',transparent:true,side:THREE.DoubleSide}));
+  ring.rotation.x=-Math.PI/2;ring.position.copy(pos).setY(.06);ring.userData={ring:true,life:1};scene.add(ring);fx.push(ring);
+  if(hit)shake=.35}
+let shells=[];
+function fireShell(side,r,c,hit,done){
+  const to=cellPos(side,r,c),from=to.clone().add(new THREE.Vector3(side==='opp'?-9:9,0,6));
+  const m=new THREE.Mesh(new THREE.SphereGeometry(.13,8,6),new THREE.MeshBasicMaterial({color:'#ffe9a8'}));scene.add(m);
+  shells.push({m,from,to,t:0,done:()=>{scene.remove(m);splash(to,hit);done&&done()}})}
+
+// camera
+let focus='me',camX=BX.me,shake=0,tAim=BX.me;
+function fit(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+addEventListener('resize',fit);fit();
+function camDist(){const vf=THREE.MathUtils.degToRad(camera.fov/2);const needW=6.4/(Math.tan(vf)*camera.aspect),needH=7.2/Math.tan(vf);return Math.max(needW,needH)*0.92}
+function setFocus(f){focus=f;tAim=BX[f]}
+
+// loop
+const clock=new THREE.Clock();
+function loop(){
+  const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+  waves(t);
+  camX+=(tAim-camX)*Math.min(1,dt*4);
+  const d=camDist(),dir=new THREE.Vector3(0,.82,.57).normalize();
+  camera.position.set(camX,0,1.1).addScaledVector(dir,d);
+  if(shake>0){camera.position.x+=(Math.random()-.5)*shake;camera.position.y+=(Math.random()-.5)*shake;shake=Math.max(0,shake-dt*1.2)}
+  camera.lookAt(camX,0,.6);
+  for(const g of[dyn.me,dyn.opp])g.children.forEach((o,i)=>{if(o.userData.ship){o.position.y=Math.sin(t*1.3+i)*.04+(o.userData.wreck?-.22:0);o.rotation.z=Math.sin(t*.9+i)*.02+(o.userData.wreck?.18:0)}});
+  for(const f of fires){f.scale.setScalar(.8+Math.sin(t*12+f.userData.s)*.25);f.material.opacity=.6+Math.sin(t*9+f.userData.s)*.25}
+  for(let i=fx.length-1;i>=0;i--){const m=fx[i],u=m.userData;u.life-=dt*(u.ring?1.3:1.1);
+    if(u.ring){m.scale.setScalar(1+(1-u.life)*7)}else{u.v.y-=9.8*dt;m.position.addScaledVector(u.v,dt)}
+    m.material.opacity=Math.max(0,u.life);if(u.life<=0){scene.remove(m);fx.splice(i,1)}}
+  for(let i=shells.length-1;i>=0;i--){const s=shells[i];s.t+=dt/.75;const k=Math.min(1,s.t);
+    s.m.position.lerpVectors(s.from,s.to,k);s.m.position.y=Math.sin(k*Math.PI)*5;if(k>=1){shells.splice(i,1);s.done()}}
+  renderer.render(scene,camera);requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+
+/* =================== DRAW STATE =================== */
+let placing=null,sel=-1,lastShotN=0,shownRound=-1;
+function clear(g){while(g.children.length)g.remove(g.children[0])}
+function drawBoards(v){
+  clear(dyn.me);clear(dyn.opp);fires.length=0;
+  dyn.me.position.x=BX.me;dyn.opp.position.x=BX.opp;
+  const fleet=v.phase==='place'&&!v.ready?placing:v.myFleet;
+  const mySunk=new Set(v.mySunk||[]);
+  (fleet||[]).forEach((s,i)=>{const m=shipMesh(s,v.phase==='place'&&!v.ready&&i===sel?selMat:mySunk.has(s.name)?wreckMat:hullMat);m.userData.wreck=mySunk.has(s.name);dyn.me.add(m)});
+  for(const[k,res]of Object.entries(v.theirShots||{})){const[r,c]=k.split(',').map(Number),p=peg(res==='hit');p.position.x=c-4.5;p.position.z=r-4.5;dyn.me.add(p);if(res==='hit')addFire(dyn.me,r,c)}
+  for(const s of v.oppSunk||[]){const m=shipMesh(s,wreckMat);m.userData.wreck=true;dyn.opp.add(m)}
+  for(const[k,res]of Object.entries(v.myShots||{})){const[r,c]=k.split(',').map(Number),p=peg(res==='hit');p.position.x=c-4.5;p.position.z=r-4.5;dyn.opp.add(p);if(res==='hit')addFire(dyn.opp,r,c)}
+}
+function addFire(g,r,c){const f=new THREE.Mesh(fireGeo,fireMat.clone());f.position.set(c-4.5,.85,r-4.5);f.userData.s=Math.random()*10;g.add(f);fires.push(f)}
+
+/* =================== INPUT =================== */
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+let downAt=null;
+canvas.addEventListener('pointerdown',e=>{downAt=[e.clientX,e.clientY]});
+canvas.addEventListener('pointerup',e=>{
+  if(!downAt||Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1])>12)return;downAt=null;
+  ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(ndc,camera);
+  const hit=ray.intersectObjects([boards.me.pick,boards.opp.pick])[0];if(!hit)return;
+  const side=hit.object.userData.side,lx=hit.point.x-BX[side],lz=hit.point.z;
+  const c=Math.floor(lx+5),r=Math.floor(lz+5);if(r<0||c<0||r>=N||c>=N)return;
+  tap(side,r,c);
+});
+function tap(side,r,c){
+  const v=room.view;if(!v)return;
+  if(v.phase==='place'&&!v.ready&&side==='me'){
+    const at=placing.findIndex(s=>cellsOf(s).some(([x,y])=>x===r&&y===c));
+    if(at>=0){sel=at===sel?-1:at}
+    else if(sel>=0){const s=placing[sel];
+      for(const[dr,dc]of[[0,0],...Array.from({length:s.len},(_,i)=>s.v?[-i,0]:[0,-i])]){const t={...s,r:r+dr,c:c+dc};if(fits(placing,t,sel)){placing[sel]=t;break}}}
+    ui();return}
+  if(v.phase==='battle'&&side==='opp'&&v.turn===v.me&&!(v.myShots||{})[key(r,c)]){room.act({k:'fire',r,c})}
+}
+
+/* =================== UI =================== */
+let flashT=null;
+function flash(text,sub,color){const f=$('flash');f.style.color=color||'#fff';f.innerHTML='';f.append(text);if(sub){const s=document.createElement('small');s.textContent=sub;f.append(s)}
+  f.classList.add('show');clearTimeout(flashT);flashT=setTimeout(()=>f.classList.remove('show'),1500)}
+function nameOf(id){const p=room.players.find(x=>x.id===id);return p?p.name:'Opponent'}
+function pips(el,dead){el.innerHTML=FLEET.map(([n,l])=>`<span class="pip${dead.includes(n)?' dead':''}" style="width:${l*6}px" title="${n}"></span>`).join('')}
+function btn(label,fn,cls){const b=document.createElement('button');b.className='btn '+(cls||'');b.textContent=label;b.addEventListener('click',fn);return b}
+let lastFocusTurn=null;
+function ui(){
+  if(!room.active&&!room.view)return;
+  const v=room.view,dock=$('dock');dock.innerHTML='';
+  $('hud').style.display='flex';dock.style.display='flex';
+  $('codeShow').textContent=room.code;
+  const waiting=!v||v.phase==='wait';
+  $('codebox').style.display=(!solo&&(waiting||(v&&v.phase==='place')))?'flex':'none';
+  if(!v){$('status').textContent=room.status||'Connecting…';dock.append(btn('Leave',leave,'ghost'));return}
+  if(v.round!==shownRound){shownRound=v.round;placing=randomFleet();sel=-1;lastShotN=v.last?v.last.n:0;setFocus('me')}
+  $('nMe').textContent=(room.name||'You')+' (you)';$('nOpp').textContent=v.opp?nameOf(v.opp):'Waiting…';
+  pips($('pMe'),v.mySunk||[]);pips($('pOpp'),(v.oppSunk||[]).map(s=>s.name));
+  $('sMe').classList.toggle('on',v.phase==='battle'&&v.turn===v.me);$('sOpp').classList.toggle('on',v.phase==='battle'&&v.turn!==v.me);
+  const oppP=room.players.find(p=>p.id===v.opp);const oppGone=oppP&&!oppP.connected;
+  let msg='',hint='';
+  if(room.status&&!room.isHost)msg=room.status;
+  else if(v.phase==='wait')msg=room.status||'Waiting for your opponent — share the link';
+  else if(oppGone&&v.phase!=='over')msg=nameOf(v.opp)+' disconnected — waiting for them to come back';
+  else if(v.phase==='place'){msg=v.ready?(v.oppReady?'Starting…':'Ready! Waiting for '+nameOf(v.opp)+'…'):'Arrange your fleet';
+    if(!v.ready){hint=sel>=0?'Tap water to move it, or Rotate':'Tap a ship to select it';
+      dock.append(btn('Shuffle',()=>{placing=randomFleet();sel=-1;ui()},'ghost'),
+        btn('Rotate',()=>{if(sel<0)return;const s=placing[sel],t={...s,v:!s.v};if(fits(placing,t,sel))placing[sel]=t;else{for(let k=1;k<N;k++){const u={...t,r:Math.max(0,Math.min(N-(t.v?t.len:1),t.r)),c:Math.max(0,Math.min(N-(t.v?1:t.len),t.c-k+1))};if(fits(placing,u,sel)){placing[sel]=u;break}}}ui()},'ghost'),
+        btn('Ready',()=>{sel=-1;room.act({k:'ready',ships:placing})}))}
+    else dock.append(btn('Change fleet',()=>room.act({k:'unready'}),'ghost'))
+    setFocus('me')}
+  else if(v.phase==='battle'){const mine=v.turn===v.me;msg=mine?'Your shot — tap enemy waters':nameOf(v.opp)+' is aiming…';
+    dock.append(btn('My fleet',()=>{setFocus('me');ui()},focus==='me'?'on':'ghost'),btn('Enemy waters',()=>{setFocus('opp');ui()},focus==='opp'?'on':'ghost'));
+    if(lastFocusTurn!==v.turn&&!shells.length){lastFocusTurn=v.turn;setFocus(mine?'opp':'me')}}
+  else if(v.phase==='over'){const won=v.winner===v.me;msg=won?'Victory! Every enemy ship sunk':nameOf(v.opp)+' sank your fleet';
+    dock.append(btn('Play again',()=>room.act({k:'again'})),btn('My fleet',()=>{setFocus('me');ui()},'ghost'),btn('Enemy waters',()=>{setFocus('opp');ui()},'ghost'))}
+  if(v.phase!=='place'||v.ready)dock.append(btn('Leave',leave,'ghost'));
+  $('status').textContent=msg;const h=$('hint');h.textContent=hint;h.style.display=hint?'block':'none';
+  // new shot animation
+  if(v.last&&v.last.n>lastShotN){lastShotN=v.last.n;const L=v.last,mine=L.by===v.me,side=mine?'opp':'me';
+    setFocus(side);const pre={...v,[mine?'myShots':'theirShots']:{...(mine?v.myShots:v.theirShots)}};delete pre[mine?'myShots':'theirShots'][key(L.r,L.c)];
+    if(L.sunk&&mine)pre.oppSunk=(v.oppSunk||[]).filter(s=>s.name!==L.sunk);if(L.sunk&&!mine)pre.mySunk=(v.mySunk||[]).filter(n=>n!==L.sunk);
+    drawBoards(pre);
+    fireShell(side,L.r,L.c,L.res==='hit',()=>{drawBoards(room.view);
+      if(L.sunk)flash(mine?'Sunk!':'Ship lost',(mine?'You sank the ':'They sank your ')+L.sunk,mine?'#ffb347':'#ff6b6b');
+      else flash(L.res==='hit'?'Hit!':'Miss',null,L.res==='hit'?'#ff7a2e':'#e6f6ff');
+      if(room.view&&room.view.phase==='battle')setTimeout(()=>{lastFocusTurn=null;ui()},900);
+      if(room.view&&room.view.phase==='over')setTimeout(()=>flash(room.view.winner===room.view.me?'Victory!':'Defeat',null,room.view.winner===room.view.me?'#35d0a0':'#ff6b6b'),1600)});
+    return}
+  if(!shells.length)drawBoards(v);
+}
+
+/* =================== LOBBY =================== */
+let solo=false;
+$('nick').value=(()=>{try{return localStorage.getItem('gn-name')||''}catch(e){return''}})();
+const nick=()=>{const n=$('nick').value.trim().slice(0,16);try{localStorage.setItem('gn-name',n)}catch(e){}return n||'Player'};
+function go(){$('lobby').style.display='none'}
+function needLib(){if(room.ready())return false;$('lobbyNote').textContent='Couldn’t load the connection library. Check your internet and reload.';return true}
+$('create').addEventListener('click',()=>{if(needLib())return;solo=false;newGame();go();room.host(nick());seat()});
+$('solo').addEventListener('click',()=>{if(needLib())return;solo=true;newGame();go();room.host(nick());room.addBot('Admiral Bot');onPlayers();room.broadcast()});
+$('join').addEventListener('click',()=>{const c=$('code').value.trim().toUpperCase();
+  if(!/^[A-Z0-9]{4}$/.test(c)){$('lobbyNote').textContent='Enter the 4-letter code from your friend’s screen.';return}
+  if(needLib())return;solo=false;G=null;go();room.join(c,nick())});
+$('code').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click()});
+function leave(){room.leave();G=null;shownRound=-1;clearTimeout(botT);$('lobby').style.display='grid';$('hud').style.display='none';$('dock').style.display='none';$('hint').style.display='none';clear(dyn.me);clear(dyn.opp);history.replaceState(null,'',location.pathname)}
+$('copy').addEventListener('click',()=>navigator.clipboard.writeText(room.link()).then(()=>{$('copy').textContent='Copied!';setTimeout(()=>$('copy').textContent='Copy',1500)},()=>{}));
+$('share').addEventListener('click',()=>{const url=room.link();if(navigator.share)navigator.share({title:'Fleet Strike',text:'Play Fleet Strike with me! Code '+room.code,url}).catch(()=>{});else $('copy').click()});
+const q=new URLSearchParams(location.search).get('g');
+if(q&&/^[A-Za-z0-9]{4}$/.test(q)){$('code').value=q.toUpperCase();$('lobbyNote').textContent='You’ve been invited! Type your name and tap Join.'}
+// attract mode: show a fleet bobbing behind the lobby
+{const demo=randomFleet();for(const s of demo)dyn.me.add(shipMesh(s,hullMat));dyn.me.position.x=BX.me}
+window.__fleet={room,get G(){return G},tap};
+</script>
+</body>
+</html>

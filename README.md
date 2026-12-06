@@ -1,6 +1,6 @@
 # Netspecs Game Night
 
-Two-player games that run in any phone browser. iPhone and Android play together.
+Multiplayer games that run in any phone browser. iPhone and Android play together.
 
 **Play:** https://netspecs.github.io/Drop-four/
 
@@ -8,9 +8,16 @@ Two-player games that run in any phone browser. iPhone and Android play together
 |---|---|
 | Drop Four | `drop-four/` |
 | Dots and Boxes | `dots/` |
+| Color Clash (3D, 2–6 players) | `clash/` |
+| Fleet Strike (3D) | `fleet/` |
 
 ## How it works
 Start a game, tap **Share link**, and your friend opens it and taps **Join**. Phones connect directly over WebRTC using PeerJS. Every game also has **Pass and play** on one phone.
+
+## Connection modules
+- `shared/net.js` — two players sharing one move list (Drop Four, Dots and Boxes).
+- `shared/room.js` — 2–6 players; the host's phone runs the game and sends each player only what they may see (Color Clash, Fleet Strike). Supports computer players.
+- `shared/config.js` — optional backup relay (TURN) URL.
 
 ## Adding a game
 1. Make a folder with an `index.html`.
