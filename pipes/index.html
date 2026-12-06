@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pipe Panic</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: frantic, cheerful plumbing race
+   IDEA: a workshop pegboard of copper pipe tiles; water rushes in as you connect
+   PICTURE: the pipe grid itself, water filling from the tap to the drain
+   COLOUR and TYPE: slate workshop, copper pipes, bright aqua water; Rubik
+   LAYOUT: racers bar, status, square board, actions */
+:root{--bg:#18232e;--tile:#24333f;--tile2:#2c3e4c;--ink:#eef5fb;--muted:#9fb3c4;--line:rgba(255,255,255,.12);--copper:#c8794a;--copper2:#8d4f2c;--water:#3fd0ff;--gold:#ffc94a;--panel:#1f2d39}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;min-height:100vh;overflow-x:clip}
+button,input{font:inherit}
+.btn{min-height:46px;padding:0 18px;border-radius:14px;border:0;background:var(--water);color:#002838;font-weight:800;cursor:pointer;box-shadow:0 4px 0 #1680a6}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #1680a6}
+.btn.ghost{background:var(--panel);color:var(--ink);box-shadow:none;border:1px solid var(--line)}
+.btn:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn[disabled]{opacity:.45;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 14px) 14px 32px}
+.back{display:inline-block;color:var(--muted);text-decoration:none;font-weight:700;padding:6px 0}
+h1{font:800 clamp(38px,10vw,52px)/1 Rubik,sans-serif;margin:4px 0 6px}
+h1 span{color:var(--water)}h1 b{color:var(--copper)}
+.sub{color:var(--muted);margin:0 0 18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px}
+label{display:block;font-weight:700;margin:0 0 6px}
+input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--ink);font-size:17px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>input{flex:1 1 140px}
+.stack>*+*{margin-top:14px}.full{width:100%}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:14px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.note{font-size:14px;color:var(--muted);margin:4px 0 0}
+.plist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.plist li{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-height:44px}
+.plist .nm{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plist .tag{font-size:13px;color:var(--muted)}
+.codeline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted)}
+.codeline b{color:var(--ink);font-size:24px;letter-spacing:5px}
+.codeline .btn{min-height:38px;padding:0 12px;font-size:14px}
+</style>
+<div class="wrap">
+  <a class="back" href="../">← All games</a>
+  <h1><b>Pipe</b> <span>Panic</span></h1>
+  <p class="sub" id="tagline">Everyone gets the same puzzle. Spin the pipes to get water from the tap to the drain. First to finish wins the round.</p>
+
+  <section id="lobby" class="card stack">
+    <div><label for="nick">Your name</label><input id="nick" maxlength="16" placeholder="e.g. Jack" autocomplete="off"></div>
+    <button class="btn full" id="create">Start a race</button>
+    <div class="or">or join a race</div>
+    <div><label for="code">Game code</label>
+      <div class="row"><input id="code" maxlength="4" placeholder="4 letters" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:4px"><button class="btn" id="join">Join</button></div></div>
+    <div class="or">solo</div>
+    <button class="btn ghost full" id="solo">Time trial on my own</button>
+    <p class="note" id="lobbyNote">2 to 4 racers. First to win 3 rounds takes the match. Puzzles get bigger each round.</p>
+  </section>
+
+  <section id="wait" class="card stack" hidden>
+    <div class="codeline" id="wShare"><span>Race code</span><b id="wCode"></b><button class="btn" id="share">Share link</button><button class="btn ghost" id="copy">Copy link</button></div>
+    <ul class="plist" id="plist"></ul>
+    <p class="note" id="wNote"></p>
+    <div class="row" id="wBtns"></div>
+  </section>
+
+<style>
+#game{display:none}
+.racers{display:grid;gap:6px;margin-bottom:10px}
+.racer{display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
+.racer .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.racer .track{height:10px;border-radius:6px;background:var(--tile);overflow:hidden}
+.racer .fill{height:100%;background:var(--water);border-radius:6px;transition:width .25s}
+.racer.me .fill{background:var(--gold)}
+.racer .wins{display:flex;gap:3px}.racer .wins i{width:10px;height:10px;border-radius:50%;background:var(--tile2);display:block}.racer .wins i.w{background:var(--gold)}
+.status{text-align:center;font-weight:800;font-size:19px;min-height:30px;margin:4px 0 10px}
+.status small{display:block;font-weight:500;font-size:14px;color:var(--muted)}
+.boardwrap{position:relative;background:linear-gradient(#2a3946,#1c2832);border-radius:20px;padding:10px 26px;border:1px solid var(--line);box-shadow:0 18px 40px -24px #000}
+svg#board{display:block;width:100%;height:auto;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.tile{cursor:pointer}
+.tile rect{fill:var(--tile);stroke:#14202a;stroke-width:2}
+.tile:hover rect{fill:var(--tile2)}
+.spin{transition:transform .16s ease-out;transform-box:view-box}
+.pipe{stroke:var(--copper);stroke-width:22;stroke-linecap:round;fill:none}
+.pipe2{stroke:var(--copper2);stroke-width:22;stroke-linecap:round;fill:none;transform:translate(0,3px)}
+.wet .pipe{stroke:var(--water)}.wet .pipe2{stroke:#1680a6}
+.joint{fill:var(--copper)}.wet .joint{fill:var(--water)}
+.flow .pipe{stroke-dasharray:14 10;animation:run .6s linear infinite}
+@keyframes run{to{stroke-dashoffset:-24}}
+.tap,.drain{fill:#7f97a8}
+.big{position:absolute;inset:0;display:none;place-items:center;font:800 clamp(40px,12vw,64px)/1 Rubik;color:var(--gold);text-shadow:0 4px 24px #000;pointer-events:none;text-align:center}
+.big small{display:block;font-size:.35em;color:var(--ink)}
+.acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:16px}
+</style>
+  <section id="game">
+    <div class="racers" id="racers"></div>
+    <div class="status" id="status" aria-live="polite">Loading…</div>
+    <div class="boardwrap"><svg id="board" aria-label="Pipe puzzle"></svg><div class="big" id="big"></div></div>
+    <div class="acts" id="acts"></div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script src="../shared/config.js"></script>
+<script src="../shared/room.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id),SVG=$('board');
+/* ---------- puzzle ---------- */
+const N_=1,E_=2,S_=4,W_=8,DIRS=[[N_,-1,0,S_],[E_,0,1,W_],[S_,1,0,N_],[W_,0,-1,E_]];
+const rotMask=(m,r)=>{for(let i=0;i<(r&3);i++)m=((m<<1)|(m>>3))&15;return m};
+function rng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}}
+const sizeFor=round=>Math.min(7,5+round);
+function makePuzzle(seed,n){
+  const R=rng(seed);
+  for(let attempt=0;;attempt++){
+    const sr=Math.floor(R()*n),seen=new Set(),path=[];let steps=0;
+    function walk(r,c){if(++steps>4000)return false;seen.add(r*n+c);path.push([r,c]);
+      if(c===n-1&&path.length>=n*1.7)return true;
+      const ds=[0,1,2,3].sort(()=>R()-.5);
+      for(const d of ds){const[,dr,dc]=DIRS[d],rr=r+dr,cc=c+dc;if(rr<0||cc<0||rr>=n||cc>=n||seen.has(rr*n+cc))continue;if(walk(rr,cc))return true}
+      path.pop();return false}
+    if(!walk(sr,0))continue;
+    if(path.length>n*n*0.75&&attempt<40)continue;
+    const base=Array(n*n).fill(0),onPath=new Set(path.map(([r,c])=>r*n+c));
+    path.forEach(([r,c],i)=>{let m=0;
+      const link=(a,b)=>{for(const[bit,dr,dc]of DIRS)if(a[0]+dr===b[0]&&a[1]+dc===b[1])return bit;return 0};
+      m|=i===0?W_:link([r,c],path[i-1]);m|=i===path.length-1?E_:link([r,c],path[i+1]);base[r*n+c]=m});
+    const shapes=[N_|S_,N_|E_,N_|E_|S_,N_|E_];
+    for(let i=0;i<n*n;i++)if(!onPath.has(i))base[i]=rotMask(shapes[Math.floor(R()*shapes.length)],Math.floor(R()*4));
+    const rot=base.map(()=>Math.floor(R()*4));
+    const dr=path[path.length-1][0];
+    const p={n,sr,dr,base,start:rot,pathLen:path.length,path:path.map(([r,c])=>r*n+c)};
+    if(flow(p,rot).solved)continue;
+    return p}
+}
+function flow(p,rot){
+  const{n,sr,dr,base}=p,m=i=>rotMask(base[i],rot[i]);const wet=new Set();
+  if(!(m(sr*n)&W_))return{wet,solved:false,progress:0};
+  const q=[sr*n];wet.add(sr*n);
+  while(q.length){const i=q.shift(),r=Math.floor(i/n),c=i%n;
+    for(const[bit,ddr,dc,opp]of DIRS){if(!(m(i)&bit))continue;const rr=r+ddr,cc=c+dc;if(rr<0||cc<0||rr>=n||cc>=n)continue;const j=rr*n+cc;if(!wet.has(j)&&(m(j)&opp)){wet.add(j);q.push(j)}}}
+  const end=dr*n+n-1,solved=wet.has(end)&&!!(m(end)&E_);
+  let prog=0;for(const i of p.path){if(wet.has(i))prog++;else break}
+  return{wet,solved,progress:solved?1:prog/p.pathLen}
+}
+
+/* ---------- host game ---------- */
+let G=null,puz=null,mine=null,spinDeg=[],lastSeed=null,soloStart=0,soloTimer=null;
+function newMatch(){G={phase:'lobby',round:0,seed:0,wins:{},prog:{},roundWinner:null,winner:null,count:0}}
+function startRound(){G.seed=Math.floor(Math.random()*2**31);G.prog={};G.roundWinner=null;G.phase='count';room.broadcast();
+  setTimeout(()=>{if(G&&G.phase==='count'){G.phase='play';room.broadcast()}},2600)}
+function onAction(pid,a){
+  if(!G||!a)return;
+  if(a.k==='start'&&pid===room.me&&G.phase==='lobby'){if(room.players.filter(p=>p.connected).length<2&&!solo)return;G.wins={};G.round=0;startRound();return}
+  if(a.k==='again'&&pid===room.me&&G.phase==='over'){G.wins={};G.round=0;G.winner=null;startRound();return}
+  if(a.k==='prog'&&G.phase==='play'&&Array.isArray(a.rot)){
+    const p=makePuzzleCached(G.seed,sizeFor(G.round));if(a.rot.length!==p.n*p.n)return;
+    const rot=a.rot.map(x=>(x|0)&3),f=flow(p,rot);G.prog[pid]=Math.round(f.progress*100);
+    if(f.solved&&!G.roundWinner){G.roundWinner=pid;G.wins[pid]=(G.wins[pid]||0)+1;
+      if(G.wins[pid]>=3&&!solo){G.phase='over';G.winner=pid}else{G.phase='between';setTimeout(()=>{if(G&&G.phase==='between'){G.round++;startRound()}},solo?99999999:3200)}}
+    room.broadcast();
+  }
+  if(a.k==='next'&&solo&&G.phase==='between'){G.round++;startRound()}
+}
+const pcache={};function makePuzzleCached(seed,n){const k=seed+':'+n;return pcache[k]||(pcache[k]=makePuzzle(seed,n))}
+function viewFor(pid){if(!G)return null;
+  return{phase:G.phase,round:G.round,seed:G.seed,n:sizeFor(G.round),me:pid,host:room.me,
+    racers:room.players.map(p=>({id:p.id,name:p.name,connected:p.connected,prog:G.prog[p.id]||0,wins:G.wins[p.id]||0})),
+    roundWinner:G.roundWinner,winner:G.winner}}
+
+/* ---------- room (or a local stand-in for solo) ---------- */
+let solo=false;
+const online=GameRoom({prefix:'pipes-netspecs-',maxPlayers:4,onChange:()=>ui(),onAction,viewFor,canJoin:()=>!G||G.phase==='lobby'});
+const local={me:'me',isHost:true,active:false,code:'',name:'',status:'',players:[],view:null,
+  act:a=>onAction('me',a),broadcast(){local.view=viewFor('me');ui()},leave(){local.active=false;local.view=null},connected:()=>true};
+let room=online;
+
+/* ---------- drawing ---------- */
+const T=100;
+function pipeSVG(m){let s='';const ends={[N_]:[50,0],[E_]:[100,50],[S_]:[50,100],[W_]:[0,50]};
+  for(const b of[N_,E_,S_,W_])if(m&b){const[x,y]=ends[b];s+=`<line class="pipe2" x1="50" y1="50" x2="${x}" y2="${y}"/><line class="pipe" x1="50" y1="50" x2="${x}" y2="${y}"/>`}
+  return s+'<circle class="joint" cx="50" cy="50" r="13"/>'}
+function buildBoard(){
+  const n=puz.n,W=n*T;SVG.setAttribute('viewBox',`-26 0 ${W+52} ${W}`);
+  let s='';
+  for(let i=0;i<n*n;i++){const r=Math.floor(i/n),c=i%n;
+    s+=`<g class="tile" data-i="${i}" transform="translate(${c*T} ${r*T})"><rect x="2" y="2" width="${T-4}" height="${T-4}" rx="12"/><g class="spin" id="sp${i}" style="transform-origin:50px 50px;transform:rotate(${spinDeg[i]}deg)">${pipeSVG(puz.base[i])}</g></g>`}
+  s+=`<g class="tap"><rect x="-26" y="${puz.sr*T+30}" width="30" height="40" rx="6"/><rect x="-22" y="${puz.sr*T+18}" width="10" height="14" rx="3"/></g>`;
+  s+=`<g class="drain"><rect x="${W-4}" y="${puz.dr*T+30}" width="30" height="40" rx="6"/><circle cx="${W+11}" cy="${puz.dr*T+50}" r="7" fill="#18232e"/></g>`;
+  SVG.innerHTML=s;paint();
+}
+function paint(){const f=flow(puz,mine);
+  for(let i=0;i<puz.n*puz.n;i++){const g=SVG.querySelector(`.tile[data-i="${i}"]`);g.classList.toggle('wet',f.wet.has(i));g.classList.toggle('flow',f.solved&&f.wet.has(i))}
+  return f}
+SVG.addEventListener('click',e=>{
+  const t=e.target.closest('.tile');if(!t||!puz)return;const v=room.view;if(!v||v.phase!=='play'||v.roundWinner)return;
+  const i=+t.dataset.i;mine[i]=(mine[i]+1)&3;spinDeg[i]+=90;$('sp'+i).style.transform=`rotate(${spinDeg[i]}deg)`;
+  const f=paint();if(f.solved&&solo)stopSolo();room.act({k:'prog',rot:mine.slice()});
+});
+
+/* ---------- UI ---------- */
+function btn(label,fn,cls){const b=document.createElement('button');b.className='btn '+(cls||'');b.textContent=label;b.addEventListener('click',fn);return b}
+const fmt=ms=>(ms/1000).toFixed(1)+'s';
+function best(n){try{return+localStorage.getItem('pp-best-'+n)||0}catch(e){return 0}}
+function setBest(n,ms){try{const b=best(n);if(!b||ms<b){localStorage.setItem('pp-best-'+n,ms);return true}}catch(e){}return false}
+function stopSolo(){clearInterval(soloTimer);const ms=Date.now()-soloStart;soloTime=ms;soloRecord=setBest(puz.n,ms)}
+let soloTime=0,soloRecord=false;
+function ui(){
+  const v=room.view;
+  if(!v){if(room.active||!$('wait').hidden)showWait(null);return}
+  if(v.phase==='lobby'){showWait(v);return}
+  $('wait').hidden=true;$('lobby').hidden=true;$('game').style.display='block';
+  if(v.seed!==lastSeed&&(v.phase==='count'||v.phase==='play')){lastSeed=v.seed;puz=makePuzzleCached(v.seed,v.n);mine=puz.start.slice();spinDeg=mine.map(r=>r*90);buildBoard()}
+  // racers
+  const rc=$('racers');rc.innerHTML='';
+  for(const r of v.racers){if(solo&&r.id!==v.me)continue;const d=document.createElement('div');d.className='racer'+(r.id===v.me?' me':'');
+    const nm=document.createElement('span');nm.className='nm';nm.textContent=r.id===v.me?'You':r.name+(r.connected?'':' (away)');
+    const tr=document.createElement('div');tr.className='track';const fl=document.createElement('div');fl.className='fill';fl.style.width=(r.id===v.me&&puz?Math.round(flow(puz,mine).progress*100):r.prog)+'%';tr.append(fl);
+    const w=document.createElement('span');w.className='wins';if(!solo)w.innerHTML='<i></i>'.repeat(3);[...w.children].forEach((x,k)=>x.classList.toggle('w',k<r.wins));
+    d.append(nm,tr,w);rc.append(d)}
+  const nameOf=id=>id===v.me?'You':((v.racers.find(r=>r.id===id)||{}).name||'Someone');
+  const st=$('status'),big=$('big'),acts=$('acts');acts.innerHTML='';st.innerHTML='';big.style.display='none';
+  let main='',sub='';
+  if(room.status&&!room.isHost){main=room.status}
+  else if(v.phase==='count'){main='Round '+(v.round+1)+' — get ready…';sub=v.n+'×'+v.n+' board';big.style.display='grid';big.textContent='Ready…'}
+  else if(v.phase==='play'){main=solo?'Go!':'Race! Spin the pipes';sub=solo?'':'Tap a tile to turn it';
+    if(solo&&!soloTimer){soloStart=Date.now();soloTimer=setInterval(()=>{if(room.view&&room.view.phase==='play')$('status').firstChild.textContent=fmt(Date.now()-soloStart)},100)}}
+  else if(v.phase==='between'){
+    if(solo){main='Solved in '+fmt(soloTime)+(soloRecord?' — new best!':'');sub='Best on '+v.n+'×'+v.n+': '+fmt(best(v.n));soloTimer=null;acts.append(btn('Next puzzle',()=>room.act({k:'next'})))}
+    else{main=v.roundWinner===v.me?'You win the round!':nameOf(v.roundWinner)+' wins the round';sub='Next round starting…'}
+    big.style.display='grid';big.textContent=v.roundWinner===v.me?'Done!':'Too slow!'}
+  else if(v.phase==='over'){main=v.winner===v.me?'You win the match! 🏆':nameOf(v.winner)+' wins the match';
+    big.style.display='grid';big.textContent=v.winner===v.me?'Champion!':'Good race!';
+    if(room.isHost)acts.append(btn('Race again',()=>room.act({k:'again'})));else sub='Waiting for the host to start a rematch…'}
+  st.append(main);if(sub){const s=document.createElement('small');s.textContent=sub;st.append(s)}
+  acts.append(btn('Leave',leave,'ghost'));
+}
+function showWait(v){
+  $('lobby').hidden=true;$('game').style.display='none';$('wait').hidden=false;$('wCode').textContent=room.code;
+  const list=$('plist');list.innerHTML='';
+  for(const r of(v?v.racers:[])){const li=document.createElement('li');const nm=document.createElement('span');nm.className='nm';nm.textContent=r.name+(r.id===v.me?' (you)':'');
+    const tg=document.createElement('span');tg.className='tag';tg.textContent=r.id===v.host?'Host':r.connected?'Ready':'Reconnecting…';li.append(nm,tg);list.append(li)}
+  const b=$('wBtns');b.innerHTML='';
+  if(!v){$('wNote').textContent=room.status||'Connecting…'}
+  else if(room.isHost){const n=v.racers.length;$('wNote').textContent=room.status||(n<2?'Waiting for racers — share the link.':n+' racers ready. Start when everyone is here.');
+    const s=btn('Start race',()=>room.act({k:'start'}));if(n<2)s.disabled=true;b.append(s)}
+  else $('wNote').textContent='You’re in! Waiting for the host to start…';
+  b.append(btn('Leave',leave,'ghost'));
+}
+$('nick').value=(()=>{try{return localStorage.getItem('gn-name')||''}catch(e){return''}})();
+const nick=()=>{const n=$('nick').value.trim().slice(0,16);try{localStorage.setItem('gn-name',n)}catch(e){}return n||'Player'};
+function needLib(){if(online.ready())return false;$('lobbyNote').textContent='Couldn’t load the connection library. Check your internet and reload.';return true}
+$('create').addEventListener('click',()=>{if(needLib())return;solo=false;room=online;newMatch();lastSeed=null;room.host(nick())});
+$('join').addEventListener('click',()=>{const c=$('code').value.trim().toUpperCase();
+  if(!/^[A-Z0-9]{4}$/.test(c)){$('lobbyNote').textContent='Enter the 4-letter code from the host’s screen.';return}
+  if(needLib())return;solo=false;room=online;G=null;lastSeed=null;room.join(c,nick());showWait(null)});
+$('code').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click()});
+$('solo').addEventListener('click',()=>{solo=true;room=local;local.active=true;local.name=nick();local.players=[{id:'me',name:local.name,connected:true}];newMatch();lastSeed=null;soloTimer=null;room.act({k:'start'})});
+function leave(){room.leave();G=null;clearInterval(soloTimer);soloTimer=null;$('game').style.display='none';$('wait').hidden=true;$('lobby').hidden=false;history.replaceState(null,'',location.pathname)}
+$('share').addEventListener('click',()=>{const url=online.link();if(navigator.share)navigator.share({title:'Pipe Panic',text:'Race me in Pipe Panic! Code '+online.code,url}).catch(()=>{});else $('copy').click()});
+$('copy').addEventListener('click',()=>navigator.clipboard.writeText(online.link()).then(()=>{$('copy').textContent='Copied!';setTimeout(()=>$('copy').textContent='Copy link',1500)},()=>{}));
+const q=new URLSearchParams(location.search).get('g');
+if(q&&/^[A-Za-z0-9]{4}$/.test(q)){$('code').value=q.toUpperCase();$('lobbyNote').textContent='You’ve been invited! Type your name and tap Join.'}
+window.__pipes={get room(){return room},get puz(){return puz},get mine(){return mine},flow,makePuzzle,rotMask};
+}
+</script>
+</body>
+</html>
