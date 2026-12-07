@@ -2,7 +2,8 @@
    The host's phone is the table: it holds the full game, checks every action,
    and sends each player only what that player may see (their own "view").
 
-   Host side:   GameRoom({ prefix, maxPlayers, onChange, onAction(pid, a), onPlayers(), viewFor(pid) })
+   Host side:   GameRoom({ prefix, maxPlayers, onChange, onAction(pid, a), onPlayers(), viewFor(pid), onEmit(d) })
+                room.emit(d) sends a one-off message to every phone (and to the host's own onEmit)
    Everyone:    room.host(name) / room.join(code, name) / room.act(action) / room.leave()
                 room.players  -> [{ id, name, connected, bot, host }]
                 room.view     -> the latest view for this phone (host: viewFor(room.me))
@@ -51,6 +52,16 @@ window.GameRoom = function (opts) {
       try { p.conn.send({ t: 'view', v: opts.viewFor(p.id), players: r.players, you: p.id }); } catch (e) {}
     }
     r.view = opts.viewFor(myId); fire();
+  };
+  /* One-off message from the host to every phone (replays, live positions). Not stored:
+     a phone that is offline at that moment misses it. Host's own onEmit runs too. */
+  r.emit = d => {
+    if (!r.isHost) return;
+    for (const p of table.values()) {
+      if (p.bot || p.id === myId || !p.conn || !p.conn.open) continue;
+      try { p.conn.send({ t: 'emit', d }); } catch (e) {}
+    }
+    if (opts.onEmit) opts.onEmit(d);
   };
   r.addBot = name => {
     if (!r.isHost || table.size >= (opts.maxPlayers || 6)) return null;
@@ -142,6 +153,7 @@ window.GameRoom = function (opts) {
     c.on('open', () => { tries = 0; r.status = ''; c.send({ t: 'join', id: myId, name: r.name }); fire(); });
     c.on('data', d => {
       if (!d || typeof d !== 'object') return;
+      if (d.t === 'emit') { if (opts.onEmit) opts.onEmit(d.d); return; }
       if (d.t === 'view') { r.view = d.v; r.players = Array.isArray(d.players) ? d.players : []; r.status = ''; fire(); }
       else if (d.t === 'reject') { tries = 999; r.active = false; setStatus(clean(d.why, 80) || 'Couldn’t join that game.'); }
     });
