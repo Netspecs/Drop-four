@@ -128,6 +128,7 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px so
   <button class="btn ghost full" id="mLeave">Leave table</button>
   <button class="btn ghost full" id="mClose">Close</button></div></div>
 
+<script src="../shared/sfx.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script src="../shared/config.js"></script>
 <script src="../shared/room.js"></script>
@@ -358,7 +359,7 @@ function ui(){
   if(v.last&&v.last.n>lastN){const L=v.last;const firstSync=lastN===0;lastN=L.n;
     layoutSeats(v);
     if(!firstSync){
-      if(L.kind==='play'){const from=L.by===v.me?new THREE.Vector3(0,0,RZ+1):seatVec(L.by);pileRot=(Math.random()-.5)*.7;
+      if(L.kind==='play'){SFX.play('card');if(['S','R','D','W4'].includes(L.card.v))setTimeout(()=>SFX.play('zap'),250);const from=L.by===v.me?new THREE.Vector3(0,0,RZ+1):seatVec(L.by);pileRot=(Math.random()-.5)*.7;
         flyCard(L.card.v==='W'||L.card.v==='W4'?{...L.card,c:null}:L.card,from,new THREE.Vector3(.9,.12,0),pileRot,()=>drawPile(room.view||v));
         const who=nameOf(v,L.by);
         if(L.card.v==='S')flash('Skip!',nameOf(v,L.target)+(L.target===v.me?' lose':' loses')+' a turn','#fff');
@@ -366,11 +367,12 @@ function ui(){
         else if(L.drawN)flash('+'+L.drawN+'!',nameOf(v,L.target)+(L.target===v.me?' draw ':' draws ')+L.drawN,L.card.v==='W4'?'#ffd166':HEX[L.card.c]);
         else if(L.card.v==='W')flash(CNAME[L.card.c]+'!',who+' picked '+CNAME[L.card.c],HEX[L.card.c]);
         if(L.drawN){const to=seatVec(L.target);for(let i=0;i<L.drawN;i++)setTimeout(()=>flyCard(null,new THREE.Vector3(-1.3,0,0),L.target===v.me?new THREE.Vector3(0,0,RZ+1):to,0),400+i*120)}}
-      else if(L.kind==='draw'){flyCard(null,new THREE.Vector3(-1.3,0,0),L.by===v.me?new THREE.Vector3(0,0,RZ+1):seatVec(L.by),0)}
-      else if(L.kind==='catch'){flash('Caught!',nameOf(v,L.target)+(L.target===v.me?' draw 2':' draws 2'),'#ff6b6b');for(let i=0;i<2;i++)setTimeout(()=>flyCard(null,new THREE.Vector3(-1.3,0,0),L.target===v.me?new THREE.Vector3(0,0,RZ+1):seatVec(L.target),0),i*140)}
-      else if(L.kind==='last'){flash('Last card!',nameOf(v,L.by),'#ffd166')}
+      else if(L.kind==='draw'){SFX.play('draw');flyCard(null,new THREE.Vector3(-1.3,0,0),L.by===v.me?new THREE.Vector3(0,0,RZ+1):seatVec(L.by),0)}
+      else if(L.kind==='catch'){SFX.play('buzz');flash('Caught!',nameOf(v,L.target)+(L.target===v.me?' draw 2':' draws 2'),'#ff6b6b');for(let i=0;i<2;i++)setTimeout(()=>flyCard(null,new THREE.Vector3(-1.3,0,0),L.target===v.me?new THREE.Vector3(0,0,RZ+1):seatVec(L.target),0),i*140)}
+      else if(L.kind==='last'){SFX.play('ding');flash('Last card!',nameOf(v,L.by),'#ffd166')}
       if(L.kind!=='play')drawPile(v);
     } else drawPile(v);
+    if(v.phase==='over')setTimeout(()=>SFX.play(v.winner===v.me?'win':'lose'),700);
     if(v.phase==='over')setTimeout(()=>flash(v.winner===v.me?'You win! 🎉':nameOf(v,v.winner)+' wins',null,'#ffd166'),700);
   } else {layoutSeats(v);if(!fly.length)drawPile(v)}
   placeLabels();
@@ -450,5 +452,6 @@ if(q&&/^[A-Za-z0-9]{4}$/.test(q)){$('code').value=q.toUpperCase();$('lobbyNote')
 {const m=cardMesh({c:'R',v:'7'});m.position.set(.9,.05,0);m.rotation.y=.2;pileG.add(m);glow.material.color.set(HEX.R)}
 window.__clash={room,get G(){return G}};
 </script>
+<script>SFX.button({left:'10px',top:'calc(env(safe-area-inset-top) + 58px)'})</script>
 </body>
 </html>

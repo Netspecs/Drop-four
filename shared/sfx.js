@@ -1,0 +1,69 @@
+/* Netspecs Game Night — small sound effects, made in the browser (no audio files).
+   SFX.play('name')  ·  SFX.rumble(seconds)  ·  one mute setting shared by every game.
+   Phones only allow sound after the first tap, so the first touch anywhere switches it on. */
+window.SFX = (function () {
+  let ac = null, master = null, noiseBuf = null;
+  let muted = false; try { muted = localStorage.getItem('gn-mute') === '1'; } catch (e) {}
+  function ctx() {
+    if (ac) { if (ac.state === 'suspended') ac.resume().catch(() => {}); return ac; }
+    try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
+    master = ac.createGain(); master.gain.value = muted ? 0 : 0.8; master.connect(ac.destination);
+    noiseBuf = ac.createBuffer(1, ac.sampleRate * 1.5, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return ac;
+  }
+  ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => ctx(), { capture: true, passive: true }));
+
+  function env(g, t, a, peak, dur) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); }
+  function tone(f, dur, o) {
+    o = o || {}; const c = ctx(); if (!c || muted) return; const t = c.currentTime + (o.at || 0);
+    const osc = c.createOscillator(), g = c.createGain(); osc.type = o.type || 'sine';
+    osc.frequency.setValueAtTime(f, t); if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t + dur);
+    env(g, t, o.a || 0.005, o.vol || 0.2, dur); osc.connect(g).connect(master); osc.start(t); osc.stop(t + dur + 0.05);
+  }
+  function noise(dur, o) {
+    o = o || {}; const c = ctx(); if (!c || muted) return; const t = c.currentTime + (o.at || 0);
+    const src = c.createBufferSource(); src.buffer = noiseBuf; const f = c.createBiquadFilter(); f.type = o.filter || 'lowpass';
+    f.frequency.setValueAtTime(o.f || 1200, t); if (o.fTo) f.frequency.exponentialRampToValueAtTime(o.fTo, t + dur); f.Q.value = o.q || 0.8;
+    const g = c.createGain(); env(g, t, o.a || 0.004, o.vol || 0.3, dur);
+    src.connect(f).connect(g).connect(master); src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.05);
+  }
+  const S = {
+    click()  { tone(900, 0.04, { type: 'square', vol: 0.05 }); },
+    drop()   { tone(140, 0.12, { to: 70, vol: 0.35 }); noise(0.06, { f: 2500, vol: 0.18 }); },          // disc clacks into the frame
+    line()   { noise(0.12, { filter: 'bandpass', f: 3200, q: 2, vol: 0.25 }); },                         // pencil stroke
+    box()    { tone(660, 0.1, { vol: 0.15 }); tone(990, 0.16, { at: 0.07, vol: 0.13 }); },              // claimed a box
+    card()   { noise(0.07, { filter: 'highpass', f: 2500, vol: 0.28 }); tone(180, 0.05, { vol: 0.12 }); }, // card slapped down
+    draw()   { noise(0.12, { filter: 'bandpass', f: 1800, fTo: 4000, vol: 0.18 }); },                   // card slides off the pile
+    zap()    { tone(300, 0.25, { type: 'sawtooth', to: 1200, vol: 0.09 }); },                            // skip / reverse / +2
+    ding()   { tone(1320, 0.4, { vol: 0.14 }); tone(1980, 0.5, { at: 0.04, vol: 0.06 }); },
+    buzz()   { tone(110, 0.35, { type: 'square', vol: 0.12 }); },
+    whoosh() { noise(0.7, { filter: 'bandpass', f: 400, fTo: 3000, q: 1.5, a: 0.2, vol: 0.35 }); },        // shell in flight
+    splash() { noise(0.6, { f: 3000, fTo: 300, vol: 0.4 }); tone(400, 0.15, { to: 150, vol: 0.1 }); },
+    boom()   { noise(0.9, { f: 900, fTo: 60, vol: 0.7 }); tone(90, 0.6, { to: 35, vol: 0.5 }); },
+    tick()   { tone(1400, 0.025, { type: 'square', vol: 0.06 }); noise(0.03, { filter: 'highpass', f: 4000, vol: 0.12 }); },
+    water()  { for (let i = 0; i < 4; i++) tone(300 + Math.random() * 400, 0.08, { at: i * 0.06, to: 600 + Math.random() * 500, vol: 0.06 }); },
+    pins()   { for (let i = 0; i < 9; i++) { noise(0.12, { at: i * 0.025 + Math.random() * 0.03, filter: 'bandpass', f: 1500 + Math.random() * 2500, q: 3, vol: 0.35 }); } tone(220, 0.2, { vol: 0.15 }); },
+    hit()    { tone(700 + Math.random() * 200, 0.05, { type: 'square', vol: 0.08 }); },
+    beep()   { tone(660, 0.12, { vol: 0.12 }); },
+    go()     { tone(990, 0.25, { vol: 0.14 }); },
+    goal()   { tone(523, 0.18, { type: 'sawtooth', vol: 0.09 }); tone(659, 0.18, { at: 0.14, type: 'sawtooth', vol: 0.09 }); tone(784, 0.35, { at: 0.28, type: 'sawtooth', vol: 0.1 }); },
+    win()    { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, { at: i * 0.11, type: 'triangle', vol: 0.18 })); },
+    lose()   { [392, 330, 262].forEach((f, i) => tone(f, 0.3, { at: i * 0.16, type: 'triangle', vol: 0.15 })); }
+  };
+  /* bowling ball rolling down the lane */
+  function rumble(sec) { const c = ctx(); if (!c || muted) return; noise(sec, { f: 180, a: 0.15, vol: 0.5 }); tone(55, sec, { a: 0.15, vol: 0.12 }); }
+
+  function setMuted(m) { muted = m; try { localStorage.setItem('gn-mute', m ? '1' : '0'); } catch (e) {} if (master) master.gain.value = m ? 0 : 0.8; paint(); }
+  let btn = null;
+  function paint() { if (!btn) return; btn.textContent = muted ? '🔇' : '🔊'; btn.setAttribute('aria-label', muted ? 'Sound off — tap to turn on' : 'Sound on — tap to mute'); }
+  /* a small round sound toggle; pos is CSS like {left:'10px', bottom:'10px'} */
+  function button(pos) {
+    if (btn) return btn; btn = document.createElement('button');
+    Object.assign(btn.style, { position: 'fixed', zIndex: 20, width: '40px', height: '40px', borderRadius: '50%', border: '1px solid rgba(255,255,255,.25)',
+      background: 'rgba(0,0,0,.45)', color: '#fff', fontSize: '18px', lineHeight: '1', cursor: 'pointer', padding: '0', backdropFilter: 'blur(6px)' }, pos || { left: '10px', bottom: 'calc(env(safe-area-inset-bottom) + 10px)' });
+    btn.addEventListener('click', () => { setMuted(!muted); if (!muted) { ctx(); S.click(); } });
+    document.body.appendChild(btn); paint(); return btn;
+  }
+  return { play(name) { try { if (S[name]) S[name](); } catch (e) {} }, rumble, button, setMuted, get muted() { return muted; } };
+})();

@@ -10,6 +10,9 @@ Multiplayer games that run in any phone browser. iPhone and Android play togethe
 | Dots and Boxes | `dots/` |
 | Color Clash (3D, 2–6 players) | `clash/` |
 | Fleet Strike (3D) | `fleet/` |
+| Strike Night (3D bowling, 2–6 players) | `bowling/` |
+| Puck Rush (3D real-time air hockey) | `hockey/` |
+| Pipe Panic (2–4 player puzzle race) | `pipes/` |
 
 ## How it works
 Start a game, tap **Share link**, and your friend opens it and taps **Join**. Phones connect directly over WebRTC using PeerJS. Every game also has **Pass and play** on one phone.
@@ -17,7 +20,8 @@ Start a game, tap **Share link**, and your friend opens it and taps **Join**. Ph
 ## Connection modules
 - `shared/net.js` — two players sharing one move list (Drop Four, Dots and Boxes).
 - `shared/room.js` — 2–6 players; the host's phone runs the game and sends each player only what they may see (Color Clash, Fleet Strike). Supports computer players.
-- `shared/config.js` — optional backup relay (TURN) URL.
+- `shared/config.js` — backup relay (TURN) servers.
+- `shared/sfx.js` — sound effects made in the browser, with one mute setting for every game.
 
 ## Adding a game
 1. Make a folder with an `index.html`.

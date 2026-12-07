@@ -121,6 +121,7 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1.5px 
   </section>
 </div>
 
+<script src="../shared/sfx.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script src="../shared/config.js"></script>
 <script src="../shared/net.js"></script>
@@ -166,14 +167,14 @@ function render(){
     if(!v){if(d)d.remove();continue}
     if(!d||!d.classList.contains(v)){
       h.innerHTML='';d=document.createElement('div');d.className='disc '+v;
-      if(s.n>lastLen&&s.last&&s.last.r===r&&s.last.c===c){d.classList.add('drop');d.style.setProperty('--h',r+1)}
+      if(s.n>lastLen&&s.last&&s.last.r===r&&s.last.c===c){d.classList.add('drop');d.style.setProperty('--h',r+1);setTimeout(()=>SFX.play('drop'),Math.min(380,120+r*45))}
       h.appendChild(d);
     }
     d.classList.toggle('win',winSet.has(r+'-'+c));
   }
   lastLen=s.n;
   const key=(mode==='online'?net.code:'local')+':'+st().g;
-  if(s.winner&&!counted.has(key)){counted.add(key);score[s.winner]++}
+  if(s.winner&&!counted.has(key)){counted.add(key);score[s.winner]++;setTimeout(()=>SFX.play(mode==='online'&&s.winner!==mySeat()?'lose':'win'),450)}
   $('sR').textContent=score.red+(score.red===1?' win':' wins');$('sY').textContent=score.yellow+(score.yellow===1?' win':' wins');
   let nR='Red',nY='Yellow';
   if(mode==='online'){const me=(net.myName||'You')+' (you)',th=net.connected()?(net.oppName||'Friend'):'Waiting…';if(net.isHost){nR=me;nY=th}else{nY=me;nR=th}}
@@ -220,5 +221,6 @@ const inv=GameUI.inviteCode();
 if(inv){$('code').value=inv;$('lobbyNote').textContent='You’ve been invited! Type your name and tap Join.';$('nick').focus()}
 }
 </script>
+<script>SFX.button({right:'10px',top:'calc(env(safe-area-inset-top) + 10px)'})</script>
 </body>
 </html>

@@ -94,6 +94,7 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px so
 </div>
 <div id="big"></div>
 
+<script src="../shared/sfx.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script src="../shared/config.js"></script>
 <script src="../shared/room.js"></script>
@@ -236,9 +237,9 @@ function loop(){const dt=Math.min(clock.getDelta(),.05);
     for(let i=trail.length-1;i>0;i--){trail[i].position.x=trail[i-1].position.x;trail[i].position.z=trail[i-1].position.z;trail[i].material.opacity=trail[i-1].material.opacity*.8}
     trail[0].position.set(puck.position.x,.002,puck.position.z);trail[0].material.opacity=.35;
     puck.position.set(st.px,.006,st.pz);mallets[0].position.set(st.m0[0],0,st.m0[1]);mallets[1].position.set(st.m1[0],0,st.m1[1]);
-    if(st.h!==hitSeen){hitSeen=st.h;blip(720+Math.random()*180,.05,'square',.05);shake=Math.max(shake,.004)}
+    if(st.h!==hitSeen){hitSeen=st.h;SFX.play('hit');shake=Math.max(shake,.004)}
     if(st.g!==goalSeen){const first=goalSeen===0&&st.g>1;goalSeen=st.g;if(!first&&st.g>0){const mine=st.lg===mySide;
-      big(mine?'GOAL!':'Scored on!',null,mine?'#ffd23f':'#ff3fb4');blip(mine?880:220,.35,'sawtooth',.07);setTimeout(()=>blip(mine?1320:160,.4,'sawtooth',.06),160);shake=.02}}
+      big(mine?'GOAL!':'Scored on!',null,mine?'#ffd23f':'#ff3fb4');SFX.play(mine?'goal':'buzz');shake=.02}}
     hud(st)}
   camera.position.copy(basePos);if(shake>0){camera.position.x+=(Math.random()-.5)*shake;camera.position.z+=(Math.random()-.5)*shake;shake*=.88;if(shake<.0005)shake=0}
   camera.lookAt(lookAt);renderer.render(scene,camera);requestAnimationFrame(loop)}
@@ -246,10 +247,10 @@ requestAnimationFrame(loop);
 let lastPh='',lastCount=-1;
 function hud(st){
   const you=st.sc[mySide],them=st.sc[1-mySide];$('sYou').textContent=you;$('sThem').textContent=them;
-  if(st.ph==='count'){const n=Math.ceil(st.t);if(n!==lastCount&&n>0){lastCount=n;big(String(n),n===3?'Drag to move your mallet':null,'#ffffff');blip(440,.12,'sine',.08)}}
+  if(st.ph==='count'){const n=Math.ceil(st.t);if(n!==lastCount&&n>0){lastCount=n;big(String(n),n===3?'Drag to move your mallet':null,'#ffffff');SFX.play('beep')}}
   else lastCount=-1;
-  if(st.ph!==lastPh){if(st.ph==='play'&&lastPh==='count'){big('GO!',null,'#2ef2ff');blip(880,.2,'sine',.08)}
-    if(st.ph==='over'){const won=st.w===mySide;setTimeout(()=>big(won?'YOU WIN!':'YOU LOSE',you+' – '+them,won?'#ffd23f':'#ff3fb4'),600);
+  if(st.ph!==lastPh){if(st.ph==='play'&&lastPh==='count'){big('GO!',null,'#2ef2ff');SFX.play('go')}
+    if(st.ph==='over'){const won=st.w===mySide;setTimeout(()=>SFX.play(won?'win':'lose'),600);setTimeout(()=>big(won?'YOU WIN!':'YOU LOSE',you+' – '+them,won?'#ffd23f':'#ff3fb4'),600);
       const a=$('acts');a.innerHTML='';const b1=document.createElement('button');b1.className='btn';b1.textContent='Rematch';b1.addEventListener('click',()=>{if(room.isHost||solo){const h=S.human1;newMatch();S.human1=h}else room.act({k:'again'})});
       const b2=document.createElement('button');b2.className='btn ghost';b2.textContent='Leave';b2.addEventListener('click',leave);a.append(b1,b2)}
     else $('acts').innerHTML='';
@@ -289,5 +290,6 @@ if(q&&/^[A-Za-z0-9]{4}$/.test(q)){$('code').value=q.toUpperCase();$('lobbyNote')
 puck.position.set(0,.006,.25);mallets[0].position.set(0,0,.7);mallets[1].position.set(0,0,-.7);
 window.__puck={get S(){return S},room,setTarget:(x,z)=>{myTarget=clampHalf(mySide,x,z);sendMine()},get mySide(){return mySide},get snap(){return lastSnap}};
 </script>
+<script>SFX.button({right:'10px',top:'calc(env(safe-area-inset-top) + 8px)'})</script>
 </body>
 </html>

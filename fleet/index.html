@@ -90,6 +90,7 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px so
 <div class="hint" id="hint"></div>
 <div id="dock"></div>
 
+<script src="../shared/sfx.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script src="../shared/config.js"></script>
 <script src="../shared/room.js"></script>
@@ -237,10 +238,10 @@ function splash(pos,hit){
   ring.rotation.x=-Math.PI/2;ring.position.copy(pos).setY(.06);ring.userData={ring:true,life:1};scene.add(ring);fx.push(ring);
   if(hit)shake=.35}
 let shells=[];
-function fireShell(side,r,c,hit,done){
+function fireShell(side,r,c,hit,done){SFX.play('whoosh');
   const to=cellPos(side,r,c),from=to.clone().add(new THREE.Vector3(side==='opp'?-9:9,0,6));
   const m=new THREE.Mesh(new THREE.SphereGeometry(.13,8,6),new THREE.MeshBasicMaterial({color:'#ffe9a8'}));scene.add(m);
-  shells.push({m,from,to,t:0,done:()=>{scene.remove(m);splash(to,hit);done&&done()}})}
+  shells.push({m,from,to,t:0,done:()=>{scene.remove(m);splash(to,hit);SFX.play(hit?'boom':'splash');done&&done()}})}
 
 // camera
 let focus='me',camX=BX.me,shake=0,tAim=BX.me;
@@ -352,9 +353,11 @@ function ui(){
     if(L.sunk&&mine)pre.oppSunk=(v.oppSunk||[]).filter(s=>s.name!==L.sunk);if(L.sunk&&!mine)pre.mySunk=(v.mySunk||[]).filter(n=>n!==L.sunk);
     drawBoards(pre);
     fireShell(side,L.r,L.c,L.res==='hit',()=>{drawBoards(room.view);
+      if(L.sunk)setTimeout(()=>SFX.play('boom'),250);
       if(L.sunk)flash(mine?'Sunk!':'Ship lost',(mine?'You sank the ':'They sank your ')+L.sunk,mine?'#ffb347':'#ff6b6b');
       else flash(L.res==='hit'?'Hit!':'Miss',null,L.res==='hit'?'#ff7a2e':'#e6f6ff');
       if(room.view&&room.view.phase==='battle')setTimeout(()=>{lastFocusTurn=null;ui()},900);
+      if(room.view&&room.view.phase==='over')setTimeout(()=>SFX.play(room.view.winner===room.view.me?'win':'lose'),1600);
       if(room.view&&room.view.phase==='over')setTimeout(()=>flash(room.view.winner===room.view.me?'Victory!':'Defeat',null,room.view.winner===room.view.me?'#35d0a0':'#ff6b6b'),1600)});
     return}
   if(!shells.length)drawBoards(v);
@@ -381,5 +384,6 @@ if(q&&/^[A-Za-z0-9]{4}$/.test(q)){$('code').value=q.toUpperCase();$('lobbyNote')
 {const demo=randomFleet();for(const s of demo)dyn.me.add(shipMesh(s,hullMat));dyn.me.position.x=BX.me}
 window.__fleet={room,get G(){return G},tap};
 </script>
+<script>SFX.button({left:'8px',top:'45%'})</script>
 </body>
 </html>

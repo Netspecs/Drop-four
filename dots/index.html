@@ -131,6 +131,7 @@ svg.live .slot:hover .ghostline{stroke:var(--muted);stroke-dasharray:none;stroke
   </section>
 </div>
 
+<script src="../shared/sfx.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script src="../shared/config.js"></script>
 <script src="../shared/net.js"></script>
@@ -179,7 +180,7 @@ function draw(s,names){
   SVG.setAttribute('viewBox',`0 0 ${W} ${W}`);
   const xy=(r,c)=>[P+c*S,P+r*S];
   const ends=e=>{if(e<H){const r=Math.floor(e/n),c=e%n;return[xy(r,c),xy(r,c+1)]}const k=e-H,r=Math.floor(k/(n+1)),c=k%(n+1);return[xy(r,c),xy(r+1,c)]};
-  const fresh=s.count>lastCount;
+  const fresh=s.count>lastCount;if(fresh&&lastCount>=0&&s.count){SFX.play(s.newBoxes.length?'box':'line')}
   let out='';
   s.boxes.forEach((o,b)=>{if(!o)return;const r=Math.floor(b/n),c=b%n,[x,y]=xy(r,c),pop=fresh&&s.newBoxes.includes(b)?' pop':'';
     const ini=(names[o]||o).trim().charAt(0).toUpperCase().replace(/[&<>"']/g,'')||'?';
@@ -195,7 +196,7 @@ function render(){
   if(!mode)return;
   const s=cur();
   const key=(mode==='online'?net.code:'local')+':'+st().g;
-  if(s.over&&!counted.has(key)){counted.add(key);if(s.winner)score[s.winner]++}
+  if(s.over&&!counted.has(key)){counted.add(key);if(s.winner)score[s.winner]++;setTimeout(()=>SFX.play(mode==='online'&&s.winner!==mySeat()?'lose':'win'),300)}
   let nR='Red',nB='Blue';
   if(mode==='online'){const me=(net.myName||'You')+' (you)',th=net.connected()?(net.oppName||'Friend'):'Waiting…';if(net.isHost){nR=me;nB=th}else{nB=me;nR=th}}
   const plain=c=>(c==='red'?nR:nB).replace(' (you)','');
@@ -241,5 +242,6 @@ const inv=GameUI.inviteCode();
 if(inv){$('code').value=inv;$('lobbyNote').textContent='You’ve been invited! Type your name and tap Join.';$('nick').focus()}
 }
 </script>
+<script>SFX.button({right:'10px',top:'calc(env(safe-area-inset-top) + 10px)'})</script>
 </body>
 </html>
