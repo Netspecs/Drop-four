@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sunny Putt</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: summer-vacation putt-putt, sunny and silly, fine for kids and grandparents
+   IDEA: the roadside mini golf course with painted rails, a windmill sign and a volcano
+   PICTURE: full-screen 3D hole seen from above the tee, bright carpet, white rails with red caps
+   COLOUR and TYPE: sky blue, carpet green, rail white, cap red, sunshine yellow; Bungee for signs, Nunito for text
+   LAYOUT: course fills the screen; scores across the top, status under it, putt hint and buttons at the bottom */
+:root{--ink:#10263a;--muted:#4f6577;--panel:rgba(255,255,255,.9);--line:rgba(16,38,58,.16);--sky:#7cc8ff;--grass:#3fae4a;--red:#e63946;--sun:#ffc93c;--blue:#2477d6}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--sky);color:var(--ink);font:16px/1.45 Nunito,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+button,input{font:inherit}
+canvas#course{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.btn{min-height:46px;padding:0 18px;border-radius:14px;border:0;background:var(--red);color:#fff;font-weight:800;cursor:pointer;box-shadow:0 4px 0 #9d1f2a}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #9d1f2a}
+.btn.ghost{background:var(--panel);color:var(--ink);box-shadow:0 3px 0 var(--line);border:1px solid var(--line)}
+.btn:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.btn[disabled]{opacity:.45;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="course" aria-label="Mini golf hole"></canvas>
+
+<style>
+.overlay{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:linear-gradient(180deg,rgba(124,200,255,.35),rgba(20,60,30,.55));overflow:auto;z-index:5}
+.panel{width:min(440px,100%);background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:0 20px 40px -24px rgba(0,0,0,.5)}
+.back{display:inline-block;color:var(--muted);text-decoration:none;font-weight:700;margin-bottom:6px;padding:6px 0}
+h1{font:400 clamp(38px,10vw,52px)/1 Bungee,sans-serif;margin:0 0 6px;color:var(--red);text-shadow:3px 3px 0 var(--sun)}
+h1 span{color:var(--blue)}
+.sub{color:var(--muted);margin:0 0 18px}
+label{display:block;font-weight:800;margin:0 0 6px}
+input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font-size:17px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>input{flex:1 1 140px}
+.stack>*+*{margin-top:14px}.full{width:100%}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:14px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.note{font-size:14px;color:var(--muted);margin:4px 0 0}
+.plist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.plist li{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-height:46px}
+.plist .dot{width:22px;height:22px;border-radius:50%;flex:none;box-shadow:inset -3px -3px 0 rgba(0,0,0,.18)}
+.plist .nm{flex:1;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plist .tag{font-size:13px;color:var(--muted)}
+.plist button{min-height:34px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--muted);cursor:pointer}
+.codeline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted)}
+.codeline b{color:var(--ink);font-size:24px;letter-spacing:5px}
+.codeline .btn{min-height:38px;padding:0 12px;font-size:14px}
+.seg{display:flex;gap:8px}.seg button{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:800;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+</style>
+<div class="overlay" id="lobby">
+  <div class="panel stack">
+    <div><a class="back" href="../">← All games</a>
+      <h1>Sunny <span>Putt</span></h1>
+      <p class="sub">A six-hole mini golf course with hills, bumpers, water and a volcano. Take turns putting. Fewest strokes wins.</p></div>
+    <div><label for="nick">Your name</label><input id="nick" maxlength="16" placeholder="e.g. Jack" autocomplete="off"></div>
+    <button class="btn full" id="create">Start an online game</button>
+    <div class="or">or join a game</div>
+    <div><label for="code">Game code</label>
+      <div class="row"><input id="code" maxlength="4" placeholder="4 letters" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:4px"><button class="btn" id="join">Join</button></div></div>
+    <div class="or">on this phone</div>
+    <div class="row"><button class="btn ghost" style="flex:1" id="practice">Practice</button><button class="btn ghost" style="flex:1" id="solo">Vs computer</button></div>
+    <p class="note" id="lobbyNote">Start a game, share the link, then tap Start when everyone’s in. 2 to 4 players.</p>
+  </div>
+</div>
+<div class="overlay" id="wait" hidden>
+  <div class="panel stack">
+    <h1 style="font-size:32px">Game <span id="wCode"></span></h1>
+    <div class="codeline" id="wShare"><span>Invite:</span><button class="btn" id="share">Share link</button><button class="btn ghost" id="copy">Copy link</button></div>
+    <ul class="plist" id="plist"></ul>
+    <div><label>Course</label><div class="seg" id="seg"><button data-h="3" aria-pressed="false">Quick · 3 holes</button><button data-h="6" aria-pressed="true">Full · 6 holes</button></div></div>
+    <p class="note" id="wNote"></p>
+    <div class="row" id="wBtns"></div>
+  </div>
+</div>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;display:none}
+#scores{position:absolute;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);display:flex;gap:6px;overflow-x:auto;pointer-events:auto;scrollbar-width:none}
+#scores::-webkit-scrollbar{display:none}
+.sc{flex:none;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:4px 10px;min-width:78px;cursor:pointer;text-align:left;color:var(--ink)}
+.sc.on{border-color:var(--red);box-shadow:0 0 0 3px rgba(230,57,70,.25)}
+.sc .n{font-size:13px;font-weight:800;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center;gap:5px}
+.sc .n i{width:10px;height:10px;border-radius:50%;flex:none}
+.sc .t{font:400 19px/1.15 Bungee}
+.sc .t small{font:800 13px Nunito;color:var(--muted);margin-left:4px}
+#status{position:absolute;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 66px);margin:0 auto;width:fit-content;max-width:calc(100% - 20px);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:5px 14px;font-weight:800;text-align:center}
+#status small{display:block;font-weight:700;color:var(--muted);font-size:13px}
+#hint{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 72px);transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:800;white-space:nowrap;color:var(--muted)}
+#meter{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 72px);transform:translateX(-50%);width:min(70vw,280px);height:20px;border-radius:999px;background:var(--panel);border:2px solid #fff;overflow:hidden;box-shadow:0 4px 12px -6px rgba(0,0,0,.4)}
+#meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3fae4a,#ffc93c 60%,#e63946)}
+#acts{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;gap:8px;justify-content:center;flex-wrap:wrap;pointer-events:auto}
+#flash{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%) scale(.7);font:400 clamp(36px,11vw,64px)/1.05 Bungee;opacity:0;pointer-events:none;transition:opacity .25s,transform .3s cubic-bezier(.3,1.6,.6,1);text-align:center;z-index:3;color:#fff;text-shadow:3px 3px 0 var(--red),0 0 20px rgba(0,0,0,.25);width:92vw}
+#flash.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#flash small{display:block;font:800 .34em Nunito;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.6);margin-top:6px}
+#sheet{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.45);z-index:6;padding:14px}
+#sheet .panel{width:min(640px,100%)}
+.card{overflow-x:auto}
+.card table{border-collapse:collapse;width:100%;font-size:14px}
+.card th,.card td{border:1px solid var(--line);padding:5px 7px;text-align:center;white-space:nowrap}
+.card th:first-child,.card td:first-child{text-align:left;position:sticky;left:0;background:#fff}
+.card .par td,.card .par th{color:var(--muted);font-weight:700}
+.card .tot{font:400 16px Bungee;color:var(--red)}
+.card .u{color:#2a9d3a;font-weight:800}.card .o{color:var(--muted)}
+</style>
+<div id="hud">
+  <div id="scores"></div>
+  <div id="status" aria-live="polite"></div>
+  <div id="hint" hidden></div>
+  <div id="meter" hidden><i id="meterFill"></i></div>
+  <div id="acts"></div>
+</div>
+<div id="flash"></div>
+<div id="sheet"><div class="panel stack"><b style="font-size:20px">Scorecard</b><div class="card" id="card"></div><button class="btn ghost full" id="sheetClose">Close</button></div></div>
+
+<script src="../shared/sfx.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script src="../shared/config.js"></script>
+<script src="../shared/room.js"></script>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+import { HOLES, simulate, heightAt, segments, botShot, inPoly, R, CUP_R, WALL_T, MAX_STROKES } from './sim.js';
+const $=id=>document.getElementById(id);
+const COLORS=['#ff4d6d','#2f7df6','#ffbe0b','#9b5de5'];
+const scoreName=(s,par)=>s===1?'Hole in one!':({'-3':'Albatross!','-2':'Eagle!','-1':'Birdie!','0':'Par','1':'Bogey','2':'Double bogey'}[s-par]||'In the cup');
+
+/* =================== HOST GAME =================== */
+let G=null,practice=false,solo=false;
+function newGame(H){G={phase:'lobby',H:H||6,players:[],turn:[],hole:0,cur:null,balls:{},strokes:{},holed:{},last:null,n:0}}
+function startHole(i){G.hole=i;
+  if(i>0)G.turn=G.turn.slice().sort((a,b)=>G.strokes[a][i-1]-G.strokes[b][i-1]);   // best score on the last hole tees off first
+  for(const id of G.players){G.balls[id]=HOLES[i].tee.slice();G.holed[id]=false;G.strokes[id][i]=0}
+  G.cur=G.turn[0]}
+function begin(){const ids=room.players.filter(p=>p.connected||p.bot).map(p=>p.id);G.players=ids;G.turn=ids.slice();
+  G.strokes=Object.fromEntries(ids.map(id=>[id,[]]));G.phase='play';G.last=null;startHole(0)}
+function nextTurn(){const T=G.turn,i=T.indexOf(G.cur);
+  for(let k=1;k<=T.length;k++){const id=T[(i+k)%T.length];if(!G.holed[id]){G.cur=id;return}}
+  if(G.hole+1>=G.H){G.phase='over';G.cur=null}else startHole(G.hole+1)}
+function onAction(pid,a){
+  if(!G||!a)return;
+  if(a.k==='holes'&&pid===room.me&&G.phase==='lobby'){G.H=a.h===3?3:6;room.broadcast();return}
+  if(a.k==='start'&&pid===room.me&&G.phase==='lobby'){if(room.players.filter(p=>p.connected||p.bot).length<(practice?1:2))return;begin();room.broadcast();botTick();return}
+  if(a.k==='again'&&pid===room.me&&G.phase==='over'){begin();room.broadcast();botTick();return}
+  if(a.k==='skip'&&pid===room.me&&G.phase==='play'){const p=room.players.find(x=>x.id===G.cur);
+    if(p&&!p.connected&&!p.bot){G.strokes[G.cur][G.hole]=MAX_STROKES;G.holed[G.cur]=true;G.last={n:++G.n,by:G.cur,label:'',hole:G.hole};nextTurn();room.broadcast();botTick()}return}
+  if(a.k==='putt'&&G.phase==='play'&&pid===G.cur){
+    const ang=Number(a.a),pw=Number(a.p);if(!isFinite(ang)||!isFinite(pw))return;
+    const h=HOLES[G.hole],from=G.balls[pid].slice(),res=simulate(h,from,ang,Math.max(0.03,Math.min(1,pw)));
+    const s=++G.strokes[pid][G.hole];let label='';
+    if(res.water){G.strokes[pid][G.hole]++;label='Splash!'}else G.balls[pid]=res.end;
+    if(res.sunk){G.holed[pid]=true;label=scoreName(s,h.par)}
+    else if(G.strokes[pid][G.hole]>=MAX_STROKES){G.strokes[pid][G.hole]=MAX_STROKES;G.holed[pid]=true;label='Max '+MAX_STROKES+', ball picked up'}
+    room.emit({k:'roll',rid:++G.n,by:pid,hole:G.hole,from,f:res.f,hits:res.hits,sunk:res.sunk,water:res.water});
+    G.last={n:G.n,by:pid,label,sunk:res.sunk,water:res.water,hole:G.hole,strokes:G.strokes[pid][G.hole]};
+    nextTurn();room.broadcast();botTick()}
+}
+function viewFor(pid){if(!G)return null;
+  const P=Object.fromEntries(room.players.map(p=>[p.id,p]));
+  const ids=G.phase==='lobby'?room.players.map(p=>p.id):G.players;
+  const players=ids.map((id,i)=>({id,name:P[id]?P[id].name:'Golfer',bot:!!(P[id]&&P[id].bot),connected:P[id]?P[id].connected:false,color:COLORS[i%4],
+    strokes:(G.strokes[id]||[]).slice(),ball:G.balls[id]||null,holed:!!G.holed[id]}));
+  let winners=[];if(G.phase==='over'){const tot=p=>p.strokes.reduce((a,b)=>a+b,0),best=Math.min(...players.map(tot));winners=players.filter(p=>tot(p)===best).map(p=>p.id)}
+  return{phase:G.phase,H:G.H,me:pid,host:room.me,hole:G.hole,cur:G.cur,players,last:G.last,winners,practice}}
+let botT=null,replayUntil=0;
+function botTick(){clearTimeout(botT);if(!G||G.phase!=='play')return;const p=room.players.find(x=>x.id===G.cur);if(!p||!p.bot)return;
+  const wait=Math.max(1100,replayUntil-performance.now()+(G.last&&G.last.sunk?2200:1100));
+  botT=setTimeout(()=>{if(!G||G.phase!=='play'||G.cur!==p.id)return;const s=botShot(HOLES[G.hole],G.balls[p.id],0.4);onAction(p.id,{k:'putt',a:s.a,p:s.p})},wait)}
+
+/* =================== ROOM =================== */
+const room=GameRoom({prefix:'golf-netspecs-',maxPlayers:4,onChange:()=>ui(),onAction,viewFor,
+  canJoin:()=>!G||G.phase==='lobby',onEmit:d=>{if(d&&d.k==='roll')startReplay(d)}});
+
+/* =================== 3D COURSE =================== */
+const canvas=$('course');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+const scene=new THREE.Scene();
+function tx(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
+scene.background=tx(16,256,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#4fb3ff');g.addColorStop(.55,'#a7dcff');g.addColorStop(1,'#e9f7ff');x.fillStyle=g;x.fillRect(0,0,w,h)});
+scene.fog=new THREE.Fog('#cfeaff',22,48);
+const camera=new THREE.PerspectiveCamera(45,1,.05,120);
+scene.add(new THREE.HemisphereLight('#eaf6ff','#4b7f2e',1.15));
+const sun=new THREE.DirectionalLight('#fff3d6',1.7);sun.position.set(4,9,6);scene.add(sun);
+const noiseTex=(base,spots,alpha)=>tx(256,256,(x,w,h)=>{x.fillStyle=base;x.fillRect(0,0,w,h);for(let i=0;i<4000;i++){x.fillStyle=spots[i%spots.length];x.globalAlpha=Math.random()*alpha;x.fillRect(Math.random()*w,Math.random()*h,2,2)}});
+const grassTex=noiseTex('#4c9a3c',['#3c8530','#5fb04b','#2f6f26'],.6);grassTex.wrapS=grassTex.wrapT=THREE.RepeatWrapping;grassTex.repeat.set(30,30);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(120,120),new THREE.MeshStandardMaterial({map:grassTex,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-0.04;scene.add(ground);
+const carpetTex=noiseTex('#22b14c',['#1c9a41','#2bc457','#17883a'],.5);carpetTex.wrapS=carpetTex.wrapT=THREE.RepeatWrapping;
+const sandTex=noiseTex('#f2d79b',['#e6c47c','#fbe8be','#d9b46a'],.7);sandTex.wrapS=sandTex.wrapT=THREE.RepeatWrapping;
+const waterTex=tx(128,128,(x,w,h)=>{x.fillStyle='#2c8ee0';x.fillRect(0,0,w,h);x.strokeStyle='rgba(255,255,255,.35)';x.lineWidth=2;for(let i=0;i<14;i++){x.beginPath();const y=Math.random()*h,x0=Math.random()*w;x.moveTo(x0,y);x.quadraticCurveTo(x0+10,y-4,x0+20,y);x.stroke()}});
+waterTex.wrapS=waterTex.wrapT=THREE.RepeatWrapping;
+const railMat=new THREE.MeshStandardMaterial({color:'#fbfbf5',roughness:.5}),capMat=new THREE.MeshStandardMaterial({color:'#e63946',roughness:.45});
+const blockMat=new THREE.MeshStandardMaterial({color:'#2477d6',roughness:.5});
+
+let holeGroup=null,builtHole=-1,H=HOLES[0],bounds=null,flag=null,water=[];
+const holeCam={pos:new THREE.Vector3(0,6,4),look:new THREE.Vector3(0,0,-2)};
+function rng(seed){return()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646}}
+function buildHole(i){
+  if(holeGroup){scene.remove(holeGroup);holeGroup.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
+  H=HOLES[i];builtHole=i;holeGroup=new THREE.Group();scene.add(holeGroup);water=[];
+  const xs=H.poly.map(p=>p[0]),zs=H.poly.map(p=>p[1]);bounds={x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)};
+  const hy=(x,z)=>heightAt(H,x,z),inR=(r,x,z)=>x>=r.x0&&x<=r.x1&&z>=r.z0&&z<=r.z1;
+  // carpet: a 10 cm grid that follows the hills
+  const S=0.1,W=Math.round((bounds.x1-bounds.x0)/S),D=Math.round((bounds.z1-bounds.z0)/S),pos=[],uv=[],idx=[];
+  for(let a=0;a<=W;a++)for(let b=0;b<=D;b++){const x=bounds.x0+a*S,z=bounds.z0+b*S;pos.push(x,hy(x,z),z);uv.push(x*.6,z*.6)}
+  const sandIdx=[];
+  for(let a=0;a<W;a++)for(let b=0;b<D;b++){const cx=bounds.x0+(a+.5)*S,cz=bounds.z0+(b+.5)*S;
+    if(!inPoly(H.poly,cx,cz)||(H.water||[]).some(r=>inR(r,cx,cz))||(H.blocks||[]).some(r=>inR(r,cx,cz)))continue;
+    const v=a*(D+1)+b,q=[v,v+1,v+D+1,v+1,v+D+2,v+D+1];((H.sand||[]).some(r=>inR(r,cx,cz))?sandIdx:idx).push(...q)}
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geo.setIndex(idx);geo.computeVertexNormals();holeGroup.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:carpetTex,roughness:.95})));
+  if(sandIdx.length){const g2=geo.clone();g2.setIndex(sandIdx);holeGroup.add(new THREE.Mesh(g2,new THREE.MeshStandardMaterial({map:sandTex,roughness:1})))}
+  // water
+  for(const r of H.water||[]){const m=new THREE.Mesh(new THREE.PlaneGeometry(r.x1-r.x0,r.z1-r.z0),new THREE.MeshStandardMaterial({map:waterTex,roughness:.15,metalness:.1}));
+    m.rotation.x=-Math.PI/2;m.position.set((r.x0+r.x1)/2,-0.025,(r.z0+r.z1)/2);holeGroup.add(m);water.push(m)}
+  // rails, cut into short pieces so they follow the hills
+  for(const s of segments(H)){const L=Math.hypot(s[2]-s[0],s[3]-s[1]),n=Math.max(1,Math.ceil(L/0.4)),ang=Math.atan2(s[3]-s[1],s[2]-s[0]);
+    for(let k=0;k<n;k++){const t0=k/n,t1=(k+1)/n,ax=s[0]+(s[2]-s[0])*t0,az=s[1]+(s[3]-s[1])*t0,bx=s[0]+(s[2]-s[0])*t1,bz=s[1]+(s[3]-s[1])*t1;
+      const top=Math.max(hy(ax,az),hy(bx,bz),hy((ax+bx)/2,(az+bz)/2))+0.085,bot=-0.04,len=L/n+WALL_T;
+      const rail=new THREE.Mesh(new THREE.BoxGeometry(len,top-bot,WALL_T),railMat);rail.position.set((ax+bx)/2,(top+bot)/2,(az+bz)/2);rail.rotation.y=-ang;holeGroup.add(rail);
+      const cap=new THREE.Mesh(new THREE.BoxGeometry(len,0.022,WALL_T+0.016),capMat);cap.position.set((ax+bx)/2,top,(az+bz)/2);cap.rotation.y=-ang;holeGroup.add(cap)}}
+  for(const b of H.blocks||[]){const top=hy((b.x0+b.x1)/2,(b.z0+b.z1)/2)+0.1;const m=new THREE.Mesh(new THREE.BoxGeometry(b.x1-b.x0,top+0.04,b.z1-b.z0),blockMat);m.position.set((b.x0+b.x1)/2,(top-0.04)/2,(b.z0+b.z1)/2);holeGroup.add(m)}
+  for(const[bx,bz,br]of H.bumpers||[]){const y=hy(bx,bz);const m=new THREE.Mesh(new THREE.CylinderGeometry(br,br,0.14,28),new THREE.MeshStandardMaterial({color:'#ff6b3d',roughness:.35}));m.position.set(bx,y+0.05,bz);holeGroup.add(m);
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(br*.72,0.018,8,28),new THREE.MeshStandardMaterial({color:'#fff',roughness:.4}));ring.rotation.x=Math.PI/2;ring.position.set(bx,y+0.122,bz);holeGroup.add(ring)}
+  // tee mat and cup
+  const tee=new THREE.Mesh(new THREE.PlaneGeometry(0.42,0.3),new THREE.MeshStandardMaterial({color:'#147a32',roughness:1}));tee.rotation.x=-Math.PI/2;tee.position.set(H.tee[0],hy(...H.tee)+0.003,H.tee[1]);holeGroup.add(tee);
+  const cy=hy(...H.cup);
+  const cup=new THREE.Mesh(new THREE.CircleGeometry(CUP_R,36),new THREE.MeshBasicMaterial({color:'#0b120c'}));cup.rotation.x=-Math.PI/2;cup.position.set(H.cup[0],cy+0.004,H.cup[1]);holeGroup.add(cup);
+  const rim=new THREE.Mesh(new THREE.RingGeometry(CUP_R,CUP_R+0.012,36),new THREE.MeshBasicMaterial({color:'#e9f5e6'}));rim.rotation.x=-Math.PI/2;rim.position.set(H.cup[0],cy+0.005,H.cup[1]);holeGroup.add(rim);
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.008,0.008,0.75,8),new THREE.MeshStandardMaterial({color:'#f5f5f5'}));pole.position.set(H.cup[0],cy+0.375,H.cup[1]);holeGroup.add(pole);
+  const fs=new THREE.Shape();fs.moveTo(0,0);fs.lineTo(0.26,-0.08);fs.lineTo(0,-0.16);
+  flag=new THREE.Mesh(new THREE.ShapeGeometry(fs),new THREE.MeshStandardMaterial({color:'#e63946',side:THREE.DoubleSide}));flag.position.set(H.cup[0],cy+0.75,H.cup[1]);holeGroup.add(flag);
+  // a few trees and flower pots around the hole
+  const rnd=rng(1234+i*97);
+  for(let k=0;k<26;k++){let x,z,tries=0;do{x=bounds.x0-4+rnd()*(bounds.x1-bounds.x0+8);z=bounds.z0-5+rnd()*(bounds.z1-bounds.z0+8);tries++}
+    while(tries<20&&x>bounds.x0-0.7&&x<bounds.x1+0.7&&z>bounds.z0-0.7&&z<bounds.z1+0.7);
+    const s=0.6+rnd()*0.7,t=new THREE.Group();
+    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.05*s,0.07*s,0.5*s,6),new THREE.MeshStandardMaterial({color:'#7a4b28'}));trunk.position.y=0.25*s;t.add(trunk);
+    const top=new THREE.Mesh(new THREE.SphereGeometry(0.38*s,10,8),new THREE.MeshStandardMaterial({color:['#2f8f3a','#3aa346','#277a32'][k%3],roughness:.9}));top.position.y=0.68*s;top.scale.y=1.15;t.add(top);
+    t.position.set(x,-0.04,z);holeGroup.add(t)}
+  fitHoleCam();
+}
+const tmp=new THREE.Vector3();
+function fitHoleCam(){if(!bounds)return;const b=bounds,cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2,el=THREE.MathUtils.degToRad(62);
+  const pts=[];for(const x of[b.x0,b.x1])for(const z of[b.z0,b.z1])for(const y of[0,0.35])pts.push(new THREE.Vector3(x,y,z));
+  const look=new THREE.Vector3(cx,0,cz),save=camera.position.clone(),saveQ=camera.quaternion.clone();
+  let d=3;
+  for(;d<40;d+=0.2){camera.position.set(cx,Math.sin(el)*d,cz+Math.cos(el)*d);camera.lookAt(look);camera.updateMatrixWorld();
+    if(pts.every(p=>{tmp.copy(p).project(camera);return Math.abs(tmp.x)<0.92&&tmp.y>-0.8&&tmp.y<0.66}))break}
+  holeCam.pos.copy(camera.position);holeCam.look.copy(look);camera.position.copy(save);camera.quaternion.copy(saveQ)}
+
+/* balls */
+const balls=new Map();
+function ballFor(id,color){let b=balls.get(id);if(b){b.mat.color.set(color);return b}
+  const mat=new THREE.MeshStandardMaterial({color,roughness:.3});const mesh=new THREE.Mesh(new THREE.SphereGeometry(R,24,16),mat);
+  const shadow=new THREE.Mesh(new THREE.CircleGeometry(R*1.15,20),new THREE.MeshBasicMaterial({color:'#000',transparent:true,opacity:.28,depthWrite:false}));shadow.rotation.x=-Math.PI/2;
+  const ring=new THREE.Mesh(new THREE.RingGeometry(R*1.7,R*2.3,32),new THREE.MeshBasicMaterial({color:'#fff',transparent:true,opacity:.9,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.visible=false;
+  scene.add(mesh,shadow,ring);b={mesh,shadow,ring,mat,x:0,z:0,drop:0};balls.set(id,b);return b}
+function placeBall(b,x,z){const dx=x-b.x,dz=z-b.z;b.x=x;b.z=z;const y=heightAt(H,x,z);b.mesh.position.set(x,y+R-b.drop,z);
+  if(dx||dz){const d=Math.hypot(dx,dz);tmp.set(dz,0,-dx).normalize();b.mesh.rotateOnWorldAxis(tmp,-d/R)}
+  b.shadow.position.set(x,y+0.004,z);b.ring.position.set(x,y+0.006,z);b.shadow.visible=b.mesh.visible&&b.drop<R}
+function setVisible(b,v){b.mesh.visible=v;b.shadow.visible=v;if(!v)b.ring.visible=false}
+function clearBalls(){for(const b of balls.values())scene.remove(b.mesh,b.shadow,b.ring);balls.clear()}
+
+/* aim arrow */
+const arrow=new THREE.Group();{const sh=new THREE.Shape();sh.moveTo(0,-0.025);sh.lineTo(0.8,-0.025);sh.lineTo(0.8,-0.06);sh.lineTo(1,0);sh.lineTo(0.8,0.06);sh.lineTo(0.8,0.025);sh.lineTo(0,0.025);
+  const m=new THREE.Mesh(new THREE.ShapeGeometry(sh),new THREE.MeshBasicMaterial({color:'#fff',transparent:true,opacity:.92,depthWrite:false,side:THREE.DoubleSide}));m.rotation.x=-Math.PI/2;arrow.add(m);arrow.userData.m=m}
+arrow.visible=false;scene.add(arrow);
+function showArrow(x,z,ang,p){arrow.visible=true;arrow.position.set(x,heightAt(H,x,z)+0.02,z);arrow.rotation.y=-ang;arrow.scale.set(0.25+p*1.6,1,1);
+  arrow.userData.m.material.color.setHSL((1-p)*0.33,.9,.55)}
+
+/* =================== CAMERA, LOOP =================== */
+let camMode='hole';const camPos=new THREE.Vector3(0,7,5),camLook=new THREE.Vector3(0,0,-2),curLook=new THREE.Vector3(0,0,-2);
+function fit(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w/h<.75?52:42;camera.updateProjectionMatrix();fitHoleCam()}
+addEventListener('resize',fit);fit();
+let replay=null,holding=false,holdT=null;
+const clock=new THREE.Clock();
+function focusBall(){const v=shown;if(replay)return balls.get(replay.d.by);if(v&&v.cur)return balls.get(v.cur);return null}
+function loop(){
+  const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+  if(replay){const r=replay,d=r.d,n=d.f.length/2;r.t+=dt*60;const i=Math.floor(r.t),b=balls.get(d.by);
+    while(r.hi<d.hits.length&&d.hits[r.hi]<=i){SFX.play('tick');r.hi++}
+    if(i>=n-1){if(b)placeBall(b,d.f[2*n-2]/1000,d.f[2*n-1]/1000);finishReplay()}
+    else if(b){const k=r.t-i;placeBall(b,(d.f[2*i]+(d.f[2*i+2]-d.f[2*i])*k)/1000,(d.f[2*i+1]+(d.f[2*i+3]-d.f[2*i+1])*k)/1000)}}
+  for(const b of balls.values()){if(b.sinking){b.drop=Math.min(R*2.2,b.drop+dt*0.5);placeBall(b,b.x,b.z);if(b.drop>=R*2.2){b.sinking=false;setVisible(b,false)}}
+    if(b.ring.visible){const s=1+Math.sin(t*5)*.12;b.ring.scale.set(s,s,s)}}
+  if(flag)flag.rotation.y=Math.sin(t*2.2)*.25;
+  for(const w of water)w.material.map.offset.set(t*.03,t*.05);
+  const fb=focusBall();
+  if(camMode==='ball'&&fb&&fb.mesh.visible){camPos.set(fb.x,heightAt(H,fb.x,fb.z)+2.1,fb.z+1.9);camLook.set(fb.x,0,fb.z-0.7)}
+  else{camPos.copy(holeCam.pos);camLook.copy(holeCam.look)}
+  const k=Math.min(1,dt*4);camera.position.lerp(camPos,k);curLook.lerp(camLook,k);camera.lookAt(curLook);
+  renderer.render(scene,camera);requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+
+/* =================== PUTTS =================== */
+let waiting=false,lastRid=0;
+function startReplay(d){if(!d||!Array.isArray(d.f)||d.f.length<2||d.rid<=lastRid)return;lastRid=d.rid;
+  if(d.hole!==builtHole){clearBalls();buildHole(d.hole)}
+  const v=room.view;const p=v&&v.players.find(x=>x.id===d.by);const b=ballFor(d.by,p?p.color:COLORS[0]);b.drop=0;b.sinking=false;setVisible(b,true);placeBall(b,d.from[0],d.from[1]);
+  for(const o of balls.values())o.ring.visible=false;
+  waiting=false;arrow.visible=false;$('hint').hidden=true;$('meter').hidden=true;$('acts').innerHTML='';
+  replay={d,t:0,hi:0};const ms=d.f.length/2/60*1000;replayUntil=performance.now()+ms;SFX.play('hit');
+  const st=$('status');st.textContent=(d.by===(v&&v.me)?'Nice putt…':nameOf(d.by)+' is putting…');
+  clearTimeout(holdT);holdT=setTimeout(()=>{if(replay&&replay.d===d){const n=d.f.length/2,bb=balls.get(d.by);if(bb)placeBall(bb,d.f[2*n-2]/1000,d.f[2*n-1]/1000);finishReplay()}},ms+2500)}
+function finishReplay(){const d=replay&&replay.d;replay=null;if(!d)return;const b=balls.get(d.by);
+  if(d.sunk&&b){b.sinking=true;SFX.play('ding')}
+  if(d.water&&b){SFX.play('splash');setVisible(b,false)}
+  holding=true;clearTimeout(holdT);holdT=setTimeout(()=>{holding=false;ui()},d.sunk?900:d.water?900:350)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&replay){const d=replay.d,n=d.f.length/2,b=balls.get(d.by);if(b)placeBall(b,d.f[2*n-2]/1000,d.f[2*n-1]/1000);finishReplay()}});
+
+/* =================== INPUT =================== */
+const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0),ndc=new THREE.Vector2();
+function worldAt(cx,cy,y){ndc.set(cx/innerWidth*2-1,-(cy/innerHeight)*2+1);ray.setFromCamera(ndc,camera);plane.constant=-y;const p=new THREE.Vector3();return ray.ray.intersectPlane(plane,p)?p:null}
+const myTurn=()=>{const v=shown;return!!(v&&v.phase==='play'&&v.cur===v.me&&!replay&&!holding&&!waiting)};
+let aim=null;
+canvas.addEventListener('pointerdown',e=>{if(!myTurn())return;const b=balls.get(shown.me);if(!b)return;
+  aim={sx:e.clientX,sy:e.clientY,y:heightAt(H,b.x,b.z),b,p:0,a:0};canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{if(!aim)return;const dx=e.clientX-aim.sx,dy=e.clientY-aim.sy,sd=Math.hypot(dx,dy);
+  aim.p=Math.min(1,sd/(0.36*Math.min(innerWidth,innerHeight)));
+  const a=worldAt(aim.sx,aim.sy,aim.y),c=worldAt(e.clientX,e.clientY,aim.y);
+  if(a&&c&&(a.x!==c.x||a.z!==c.z))aim.a=Math.atan2(a.z-c.z,a.x-c.x);
+  if(sd<10){arrow.visible=false;$('meter').hidden=true;$('hint').hidden=false;return}
+  showArrow(aim.b.x,aim.b.z,aim.a,aim.p);$('hint').hidden=true;$('meter').hidden=false;$('meterFill').style.width=Math.round(aim.p*100)+'%'});
+canvas.addEventListener('pointerup',()=>{if(!aim)return;const a=aim;aim=null;arrow.visible=false;$('meter').hidden=true;
+  if(a.p<0.04||!myTurn()){$('hint').hidden=!myTurn();return}
+  waiting=true;$('status').textContent='Putting…';room.act({k:'putt',a:a.a,p:a.p});
+  setTimeout(()=>{if(waiting){waiting=false;ui()}},4000)});
+canvas.addEventListener('pointercancel',()=>{aim=null;arrow.visible=false;$('meter').hidden=true});
+
+/* =================== UI =================== */
+let shown=null,lastN=0,lastTurn='';
+const nameOf=id=>{const v=shown||room.view;if(!v)return'';if(id===v.me)return'You';const p=v.players.find(x=>x.id===id);return p?p.name:'Golfer'};
+const total=p=>p.strokes.reduce((a,b)=>a+(b||0),0);
+function toPar(p,v){let s=0,par=0;p.strokes.forEach((n,i)=>{if(i<v.hole||(i===v.hole&&(p.holed||v.phase==='over'))){s+=n;par+=HOLES[i].par}});const d=s-par;return par?(d===0?'E':(d>0?'+':'')+d):''}
+let flashQ=[],flashBusy=false;
+function flash(t,sub,color){flashQ.push([t,sub,color]);if(!flashBusy)nextFlash()}
+function nextFlash(){const x=flashQ.shift();if(!x){flashBusy=false;return}flashBusy=true;const[t,sub,color]=x,f=$('flash');f.innerHTML='';f.style.textShadow=`3px 3px 0 ${color||'#e63946'},0 0 20px rgba(0,0,0,.25)`;
+  f.append(t);if(sub){const s=document.createElement('small');s.textContent=sub;f.append(s)}f.classList.add('show');
+  setTimeout(()=>{f.classList.remove('show');setTimeout(nextFlash,280)},1500)}
+function btn(label,fn,cls){const b=document.createElement('button');b.className='btn '+(cls||'');b.textContent=label;b.addEventListener('click',fn);return b}
+function ui(){
+  const v=room.view;
+  if(!v){if(room.active||!$('wait').hidden)showWait(null);return}
+  if(v.phase==='lobby'){showWait(v);return}
+  if(replay||holding)return;
+  $('wait').hidden=true;$('lobby').hidden=true;$('hud').style.display='block';
+  const prev=shown;shown=v;
+  if(v.last&&v.last.n>lastN){const L=v.last;
+    if(prev&&L.label){const good=L.sunk&&L.strokes<=HOLES[L.hole].par;flash(L.label,(L.by===v.me?'You':nameOf(L.by))+(L.sunk?' · '+L.strokes+(L.strokes===1?' stroke':' strokes'):L.water?' · +1 stroke':''),good?'#2a9d3a':L.water?'#2477d6':'#e63946');
+      if(L.label==='Hole in one!'||(L.sunk&&L.strokes<HOLES[L.hole].par))SFX.play('win')}
+    lastN=L.n}
+  if(builtHole!==v.hole){clearBalls();buildHole(v.hole);if(prev||v.hole>0)flash('Hole '+(v.hole+1),HOLES[v.hole].name+' · Par '+HOLES[v.hole].par,'#2477d6')}
+  else if(!prev)flash('Hole '+(v.hole+1),HOLES[v.hole].name+' · Par '+HOLES[v.hole].par,'#2477d6');
+  // balls
+  for(const p of v.players){const b=ballFor(p.id,p.color);b.ring.visible=false;
+    if(p.holed||!p.ball||v.phase==='over'){if(!b.sinking)setVisible(b,false);continue}
+    b.drop=0;b.sinking=false;setVisible(b,true);placeBall(b,p.ball[0],p.ball[1]);b.mesh.material.opacity=1}
+  if(v.cur){const b=balls.get(v.cur);if(b&&b.mesh.visible)b.ring.visible=true}
+  // scores
+  const sc=$('scores');sc.innerHTML='';
+  for(const p of v.players){const d=document.createElement('button');d.className='sc'+(p.id===v.cur?' on':'');
+    const n=document.createElement('div');n.className='n';const i=document.createElement('i');i.style.background=p.color;n.append(i,(p.id===v.me?'You':p.name)+(p.bot?' 🤖':''));
+    const t=document.createElement('div');t.className='t';t.textContent=total(p);const sm=document.createElement('small');sm.textContent=toPar(p,v);t.append(sm);d.append(n,t);d.addEventListener('click',openCard);sc.append(d)}
+  const st=$('status');st.innerHTML='';const acts=$('acts');acts.innerHTML='';const hint=$('hint');hint.hidden=true;
+  let main='',sub='';const h=HOLES[v.hole];
+  if(room.status&&!room.isHost)main=room.status;
+  else if(v.phase==='over'){main=v.winners.includes(v.me)?(v.winners.length>1?'Tie for the win!':(v.players.length>1?'You win! 🏆':'Round complete!')):nameOf(v.winners[0])+' wins';
+    const par=HOLES.slice(0,v.H).reduce((a,x)=>a+x.par,0);sub='Final: '+v.players.map(p=>(p.id===v.me?'You':p.name)+' '+total(p)).join(' · ')+' · Par '+par;
+    if(room.isHost)acts.append(btn('Play again',()=>room.act({k:'again'})));acts.append(btn('Scorecard',openCard,'ghost'),btn('Leave',leave,'ghost'))}
+  else{const curP=v.players.find(p=>p.id===v.cur);const mine=v.cur===v.me;
+    main=mine?'Your turn':(curP?curP.name:'…')+(curP&&!curP.connected&&!curP.bot?' is away':' is up');
+    sub='Hole '+(v.hole+1)+' of '+v.H+' · Par '+h.par+(curP?' · Stroke '+((curP.strokes[v.hole]||0)+1):'');
+    if(mine){hint.hidden=false;hint.textContent='Drag back from anywhere, let go to putt';const key=v.hole+':'+(curP.strokes[v.hole]||0);if(lastTurn!==key&&v.players.length>1)SFX.play('go');lastTurn=key}
+    if(room.isHost&&curP&&!curP.connected&&!curP.bot)acts.append(btn('Skip '+curP.name,()=>room.act({k:'skip'}),'ghost'));
+    acts.append(btn(camMode==='hole'?'Close up':'Whole hole',()=>{camMode=camMode==='hole'?'ball':'hole';ui()},'ghost'),btn('Menu',openMenu,'ghost'))}
+  st.append(main);if(sub){const s=document.createElement('small');s.textContent=sub;st.append(s)}
+}
+function openCard(){const v=shown;if(!v)return;const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+  let h='<table><tr><th>Hole</th>'+HOLES.slice(0,v.H).map((x,i)=>`<th>${i+1}</th>`).join('')+'<th>Total</th></tr>';
+  h+='<tr class="par"><th>Par</th>'+HOLES.slice(0,v.H).map(x=>`<td>${x.par}</td>`).join('')+`<td>${HOLES.slice(0,v.H).reduce((a,x)=>a+x.par,0)}</td></tr>`;
+  for(const p of v.players){h+=`<tr><td>${esc(p.id===v.me?'You':p.name)}</td>`+HOLES.slice(0,v.H).map((x,i)=>{const n=p.strokes[i];const done=i<v.hole||(i===v.hole&&(p.holed||v.phase==='over'));
+    if(n===undefined||(!done&&!n))return'<td>&nbsp;</td>';return`<td class="${done?(n<x.par?'u':n>x.par?'o':''):''}">${n}${done?'':'…'}</td>`}).join('')+`<td class="tot">${total(p)}</td></tr>`}
+  $('card').innerHTML=h+'</table>';$('sheet').style.display='grid'}
+$('sheetClose').addEventListener('click',()=>$('sheet').style.display='none');
+function openMenu(){const acts=$('acts');acts.innerHTML='';acts.append(btn('Scorecard',openCard,'ghost'));if(!solo)acts.append(btn('Share link',share,'ghost'));acts.append(btn('Leave',leave,'ghost'),btn('Close',()=>ui(),'ghost'))}
+function showWait(v){
+  $('lobby').hidden=true;$('hud').style.display='none';$('wait').hidden=false;$('wCode').textContent=room.code;
+  const list=$('plist');list.innerHTML='';
+  (v?v.players:[]).forEach(p=>{const li=document.createElement('li');const d=document.createElement('span');d.className='dot';d.style.background=p.color;
+    const nm=document.createElement('span');nm.className='nm';nm.textContent=p.name+(p.id===v.me?' (you)':'');
+    const tg=document.createElement('span');tg.className='tag';tg.textContent=p.bot?'Computer':p.id===v.host?'Host':p.connected?'Ready':'Reconnecting…';li.append(d,nm,tg);
+    if(room.isHost&&p.id!==room.me){const x=document.createElement('button');x.textContent='Remove';x.addEventListener('click',()=>room.removePlayer(p.id));li.append(x)}list.append(li)});
+  for(const s of $('seg').children){s.setAttribute('aria-pressed',v?String(+s.dataset.h===v.H):'false');s.disabled=!room.isHost}
+  const b=$('wBtns');b.innerHTML='';const n=v?v.players.length:0;
+  if(!v)$('wNote').textContent=room.status||'Connecting…';
+  else if(room.isHost){$('wNote').textContent=room.status||(n<2?'Waiting for golfers — share the link, or add a computer.':n+' golfers ready.');
+    if(n<4)b.append(btn('Add computer',()=>room.addBot(['Putt Putt','Birdie Bot','Lucky Lou','Hole-in-Juan'][Math.floor(Math.random()*4)]),'ghost'));
+    const s=btn('Start',()=>room.act({k:'start'}));if(n<2)s.disabled=true;b.append(s)}
+  else $('wNote').textContent='You’re in! Waiting for the host to start…';
+  b.append(btn('Leave',leave,'ghost'))}
+for(const s of $('seg').children)s.addEventListener('click',()=>room.act({k:'holes',h:+s.dataset.h}));
+
+/* =================== LOBBY =================== */
+$('nick').value=(()=>{try{return localStorage.getItem('gn-name')||''}catch(e){return''}})();
+const nick=()=>{const n=$('nick').value.trim().slice(0,16);try{localStorage.setItem('gn-name',n)}catch(e){}return n||'Player'};
+function needLib(){if(room.ready())return false;$('lobbyNote').textContent='Couldn’t load the connection library. Check your internet and reload.';return true}
+function reset(){shown=null;lastN=0;lastTurn='';holding=false;replay=null;waiting=false;lastRid=0;clearBalls();flashQ=[];camMode='hole'}
+$('create').addEventListener('click',()=>{if(needLib())return;solo=practice=false;reset();newGame(6);room.host(nick())});
+$('solo').addEventListener('click',()=>{if(needLib())return;solo=true;practice=false;reset();newGame(6);room.host(nick());room.addBot('Birdie Bot');room.act({k:'start'})});
+$('practice').addEventListener('click',()=>{if(needLib())return;solo=true;practice=true;reset();newGame(6);room.host(nick());room.act({k:'start'})});
+$('join').addEventListener('click',()=>{const c=$('code').value.trim().toUpperCase();
+  if(!/^[A-Z0-9]{4}$/.test(c)){$('lobbyNote').textContent='Enter the 4-letter code from the host’s screen.';return}
+  if(needLib())return;solo=practice=false;G=null;reset();room.join(c,nick());showWait(null)});
+$('code').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click()});
+function leave(){room.leave();G=null;clearTimeout(botT);reset();$('wait').hidden=true;$('hud').style.display='none';$('sheet').style.display='none';$('lobby').hidden=false;history.replaceState(null,'',location.pathname)}
+function share(){const url=room.link();if(navigator.share)navigator.share({title:'Sunny Putt',text:'Play mini golf with me on Sunny Putt! Code '+room.code,url}).catch(()=>{});else navigator.clipboard.writeText(url).catch(()=>{})}
+$('share').addEventListener('click',share);
+$('copy').addEventListener('click',()=>navigator.clipboard.writeText(room.link()).then(()=>{$('copy').textContent='Copied!';setTimeout(()=>$('copy').textContent='Copy link',1500)},()=>{}));
+const q=new URLSearchParams(location.search).get('g');
+if(q&&/^[A-Za-z0-9]{4}$/.test(q)){$('code').value=q.toUpperCase();$('lobbyNote').textContent='You’ve been invited! Type your name and tap Join.'}
+buildHole(0);
+window.__golf={get room(){return room},get G(){return G},get busy(){return!!(replay||holding||waiting)},putt:(a,p)=>room.act({k:'putt',a,p})};
+</script>
+<script>SFX.button({left:'10px',bottom:'calc(env(safe-area-inset-bottom) + 14px)'})</script>
+</body>
+</html>

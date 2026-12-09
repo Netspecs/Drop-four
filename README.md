@@ -13,13 +13,15 @@ Multiplayer games that run in any phone browser. iPhone and Android play togethe
 | Strike Night (3D bowling, 2–6 players) | `bowling/` |
 | Puck Rush (3D real-time air hockey) | `hockey/` |
 | Pipe Panic (2–4 player puzzle race) | `pipes/` |
+| Hangman (2 players, chalkboard classic) | `hangman/` |
+| Sunny Putt (3D mini golf, 2–4 players) | `golf/` |
 
 ## How it works
 Start a game, tap **Share link**, and your friend opens it and taps **Join**. Phones connect directly over WebRTC using PeerJS. Every game also has **Pass and play** on one phone.
 
 ## Connection modules
-- `shared/net.js` — two players sharing one move list (Drop Four, Dots and Boxes).
-- `shared/room.js` — 2–6 players; the host's phone runs the game and sends each player only what they may see (Color Clash, Fleet Strike). Supports computer players.
+- `shared/net.js` — two players sharing one move list (Drop Four, Dots and Boxes, Hangman).
+- `shared/room.js` — 2–6 players; the host's phone runs the game and sends each player only what they may see (Color Clash, Fleet Strike, Sunny Putt). Supports computer players.
 - `shared/config.js` — backup relay (TURN) servers.
 - `shared/sfx.js` — sound effects made in the browser, with one mute setting for every game.
 
