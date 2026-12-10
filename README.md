@@ -18,6 +18,7 @@ Multiplayer games that run in any phone browser. iPhone and Android play togethe
 | Mancala (2 players, pass and play or vs computer) | `mancala/` |
 | Backyard Toss (3D bean bag toss, 1–4 players) | `toss/` |
 | Letter Towers (3D stacking word game, 2–4 players, word list from the public-domain ENABLE list) | `words/` |
+| Desk Derby (3D real-time racing, 2–4 players, computer drivers) | `derby/` |
 
 ## How it works
 Start a game, tap **Share link**, and your friend opens it and taps **Join**. Phones connect directly over WebRTC using PeerJS. Every game also has **Pass and play** on one phone.

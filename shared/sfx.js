@@ -1,5 +1,5 @@
 /* Netspecs Game Night — small sound effects, made in the browser (no audio files).
-   SFX.play('name')  ·  SFX.rumble(seconds)  ·  one mute setting shared by every game.
+   SFX.play('name')  ·  SFX.rumble(seconds)  ·  SFX.roll(0..1)  ·  SFX.engine(speed, offRoad)  ·  one mute setting shared by every game.
    Phones only allow sound after the first tap, so the first touch anywhere switches it on. */
 window.SFX = (function () {
   let ac = null, master = null, noiseBuf = null;
@@ -76,7 +76,27 @@ window.SFX = (function () {
     rollF.frequency.setTargetAtTime(250 + level * 700, c.currentTime, 0.05); rollGain.gain.setTargetAtTime(level * 0.35, c.currentTime, 0.06);
   }
 
-  function setMuted(m) { muted = m; try { localStorage.setItem('gn-mute', m ? '1' : '0'); } catch (e) {} if (master) master.gain.value = m ? 0 : 0.8; paint(); }
+  /* race car engine: call SFX.engine(speed 0..1, offRoad 0..1) every frame while driving, SFX.engine(-1) to stop */
+  let eng = null;
+  function engine(level, rough) {
+    const c = ctx(); if (!c) return;
+    if (level < 0 || muted) { if (eng) { const e = eng; eng = null; e.g.gain.setTargetAtTime(0, c.currentTime, 0.08); setTimeout(() => { try { e.o1.stop(); e.o2.stop(); e.n.stop(); } catch (x) {} }, 400); } return; }
+    if (!eng) {
+      const o1 = c.createOscillator(), o2 = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
+      o1.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; f.Q.value = 2; g.gain.value = 0;
+      const n = c.createBufferSource(); n.buffer = noiseBuf; n.loop = true; const nf = c.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 900; const ng = c.createGain(); ng.gain.value = 0;
+      o1.connect(f); o2.connect(f); f.connect(g).connect(master); n.connect(nf).connect(ng).connect(master);
+      o1.start(); o2.start(); n.start(); eng = { o1, o2, f, g, n, ng };
+    }
+    const t = c.currentTime, L = Math.max(0, Math.min(1, level || 0)), rpm = 55 + L * 150 + Math.sin(t * 7) * 2;
+    eng.o1.frequency.setTargetAtTime(rpm, t, 0.05); eng.o2.frequency.setTargetAtTime(rpm * 0.5, t, 0.05);
+    eng.f.frequency.setTargetAtTime(350 + L * 1500, t, 0.05); eng.g.gain.setTargetAtTime(0.05 + L * 0.07, t, 0.05);
+    eng.ng.gain.setTargetAtTime(Math.max(0, Math.min(1, rough || 0)) * L * 0.25, t, 0.05);
+  }
+  S.skid = () => noise(0.35, { filter: 'bandpass', f: 2600, q: 6, a: 0.03, vol: 0.18 });
+  S.lap = () => { tone(880, 0.12, { type: 'triangle', vol: 0.15 }); tone(1320, 0.25, { at: 0.1, type: 'triangle', vol: 0.15 }); };
+
+  function setMuted(m) { muted = m; try { localStorage.setItem('gn-mute', m ? '1' : '0'); } catch (e) {} if (master) master.gain.value = m ? 0 : 0.8; if (m) engine(-1); paint(); }
   let btn = null;
   function paint() { if (!btn) return; btn.textContent = muted ? '🔇' : '🔊'; btn.setAttribute('aria-label', muted ? 'Sound off — tap to turn on' : 'Sound on — tap to mute'); }
   /* a small round sound toggle; pos is CSS like {left:'10px', bottom:'10px'} */
@@ -87,5 +107,5 @@ window.SFX = (function () {
     btn.addEventListener('click', () => { setMuted(!muted); if (!muted) { ctx(); S.click(); } });
     document.body.appendChild(btn); paint(); return btn;
   }
-  return { play(name) { try { if (S[name]) S[name](); } catch (e) {} }, roll(l) { try { roll(l); } catch (e) {} }, rumble, button, setMuted, get muted() { return muted; } };
+  return { play(name) { try { if (S[name]) S[name](); } catch (e) {} }, roll(l) { try { roll(l); } catch (e) {} }, engine(l, r) { try { engine(l, r); } catch (e) {} }, rumble, button, setMuted, get muted() { return muted; } };
 })();
