@@ -15,6 +15,9 @@ Multiplayer games that run in any phone browser. iPhone and Android play togethe
 | Pipe Panic (2–4 player puzzle race) | `pipes/` |
 | Hangman (2 players, chalkboard classic) | `hangman/` |
 | Sunny Putt (3D mini golf, 2–4 players) | `golf/` |
+| Mancala (2 players, pass and play or vs computer) | `mancala/` |
+| Backyard Toss (3D bean bag toss, 1–4 players) | `toss/` |
+| Letter Towers (3D stacking word game, 2–4 players, word list from the public-domain ENABLE list) | `words/` |
 
 ## How it works
 Start a game, tap **Share link**, and your friend opens it and taps **Join**. Phones connect directly over WebRTC using PeerJS. Every game also has **Pass and play** on one phone.

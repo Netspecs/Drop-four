@@ -49,10 +49,32 @@ window.SFX = (function () {
     go()     { tone(990, 0.25, { vol: 0.14 }); },
     goal()   { tone(523, 0.18, { type: 'sawtooth', vol: 0.09 }); tone(659, 0.18, { at: 0.14, type: 'sawtooth', vol: 0.09 }); tone(784, 0.35, { at: 0.28, type: 'sawtooth', vol: 0.1 }); },
     win()    { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, { at: i * 0.11, type: 'triangle', vol: 0.18 })); },
-    lose()   { [392, 330, 262].forEach((f, i) => tone(f, 0.3, { at: i * 0.16, type: 'triangle', vol: 0.15 })); }
+    lose()   { [392, 330, 262].forEach((f, i) => tone(f, 0.3, { at: i * 0.16, type: 'triangle', vol: 0.15 })); },
+    putt()   { tone(300, 0.06, { to: 180, vol: 0.3 }); noise(0.035, { filter: 'bandpass', f: 1800, q: 1.5, vol: 0.35 }); },          // putter taps the ball
+    cup()    { [0, 0.09, 0.15, 0.2].forEach((t, i) => { tone(900 - i * 120, 0.05, { at: t, type: 'triangle', vol: 0.12 - i * 0.02 }); noise(0.03, { at: t, filter: 'highpass', f: 3000, vol: 0.12 }); }); tone(160, 0.12, { at: 0.26, vol: 0.2 }); }, // ball rattles into the cup
+    clap()   { for (let i = 0; i < 14; i++) noise(0.05, { at: i * 0.07 + Math.random() * 0.05, filter: 'bandpass', f: 1200 + Math.random() * 1400, q: 1.2, vol: 0.12 + Math.random() * 0.1 }); }, // a little applause
+    cheer()  { S.clap(); for (let i = 0; i < 26; i++) noise(0.05, { at: 0.2 + i * 0.045 + Math.random() * 0.04, filter: 'bandpass', f: 1000 + Math.random() * 1800, q: 1.2, vol: 0.1 + Math.random() * 0.12 });
+               noise(1.6, { filter: 'bandpass', f: 700, fTo: 1100, q: 0.7, a: 0.25, vol: 0.18 }); [0, 0.25].forEach(at => tone(1500, 0.18, { at: 0.3 + at, to: 2100, vol: 0.05 })); }, // crowd cheer and whistles
+    chalk()  { for (let i = 0; i < 3; i++) noise(0.11, { at: i * 0.09, filter: 'bandpass', f: 2600 + Math.random() * 1500, q: 3, a: 0.02, vol: 0.22 }); }, // chalk on the board
+    thud()   { tone(95, 0.16, { to: 60, vol: 0.4 }); noise(0.08, { f: 700, vol: 0.25 }); },                                         // bean bag lands on wood
+    plop()   { tone(220, 0.08, { to: 110, vol: 0.2 }); noise(0.07, { f: 500, vol: 0.18 }); },                                       // soft landing on grass
+    tile()   { tone(1900 + Math.random() * 300, 0.03, { type: 'triangle', vol: 0.1 }); noise(0.04, { filter: 'highpass', f: 3500, vol: 0.2 }); }, // tile clicks down
+    stack()  { S.tile(); tone(1400, 0.05, { at: 0.06, type: 'triangle', vol: 0.09 }); noise(0.04, { at: 0.06, filter: 'highpass', f: 3000, vol: 0.16 }); },
+    shuffle(){ for (let i = 0; i < 6; i++) noise(0.04, { at: i * 0.05, filter: 'highpass', f: 3000 + Math.random() * 2000, vol: 0.12 }); },
+    word()   { [659, 784, 988].forEach((f, i) => tone(f, 0.18, { at: i * 0.07, type: 'triangle', vol: 0.13 })); }
   };
   /* bowling ball rolling down the lane */
   function rumble(sec) { const c = ctx(); if (!c || muted) return; noise(sec, { f: 180, a: 0.15, vol: 0.5 }); tone(55, sec, { a: 0.15, vol: 0.12 }); }
+
+  /* a ball rolling on turf: call SFX.roll(0..1) every frame while it moves, SFX.roll(0) to stop */
+  let rollSrc = null, rollGain = null, rollF = null;
+  function roll(level) {
+    const c = ctx(); if (!c) return; level = muted ? 0 : Math.max(0, Math.min(1, level || 0));
+    if (!rollSrc) { if (!level) return; rollSrc = c.createBufferSource(); rollSrc.buffer = noiseBuf; rollSrc.loop = true;
+      rollF = c.createBiquadFilter(); rollF.type = 'lowpass'; rollF.Q.value = 0.6; rollGain = c.createGain(); rollGain.gain.value = 0;
+      rollSrc.connect(rollF).connect(rollGain).connect(master); rollSrc.start(); }
+    rollF.frequency.setTargetAtTime(250 + level * 700, c.currentTime, 0.05); rollGain.gain.setTargetAtTime(level * 0.35, c.currentTime, 0.06);
+  }
 
   function setMuted(m) { muted = m; try { localStorage.setItem('gn-mute', m ? '1' : '0'); } catch (e) {} if (master) master.gain.value = m ? 0 : 0.8; paint(); }
   let btn = null;
@@ -65,5 +87,5 @@ window.SFX = (function () {
     btn.addEventListener('click', () => { setMuted(!muted); if (!muted) { ctx(); S.click(); } });
     document.body.appendChild(btn); paint(); return btn;
   }
-  return { play(name) { try { if (S[name]) S[name](); } catch (e) {} }, rumble, button, setMuted, get muted() { return muted; } };
+  return { play(name) { try { if (S[name]) S[name](); } catch (e) {} }, roll(l) { try { roll(l); } catch (e) {} }, rumble, button, setMuted, get muted() { return muted; } };
 })();

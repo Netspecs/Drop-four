@@ -287,7 +287,8 @@ function loop(){
   if(replay){const r=replay,d=r.d,n=d.f.length/2;r.t+=dt*60;const i=Math.floor(r.t),b=balls.get(d.by);
     while(r.hi<d.hits.length&&d.hits[r.hi]<=i){SFX.play('tick');r.hi++}
     if(i>=n-1){if(b)placeBall(b,d.f[2*n-2]/1000,d.f[2*n-1]/1000);finishReplay()}
-    else if(b){const k=r.t-i;placeBall(b,(d.f[2*i]+(d.f[2*i+2]-d.f[2*i])*k)/1000,(d.f[2*i+1]+(d.f[2*i+3]-d.f[2*i+1])*k)/1000)}}
+    else if(b){const k=r.t-i;placeBall(b,(d.f[2*i]+(d.f[2*i+2]-d.f[2*i])*k)/1000,(d.f[2*i+1]+(d.f[2*i+3]-d.f[2*i+1])*k)/1000);
+      SFX.roll(Math.min(1,Math.hypot(d.f[2*i+2]-d.f[2*i],d.f[2*i+3]-d.f[2*i+1])*0.06/2.5))}}
   for(const b of balls.values()){if(b.sinking){b.drop=Math.min(R*2.2,b.drop+dt*0.5);placeBall(b,b.x,b.z);if(b.drop>=R*2.2){b.sinking=false;setVisible(b,false)}}
     if(b.ring.visible){const s=1+Math.sin(t*5)*.12;b.ring.scale.set(s,s,s)}}
   if(flag)flag.rotation.y=Math.sin(t*2.2)*.25;
@@ -306,11 +307,11 @@ function startReplay(d){if(!d||!Array.isArray(d.f)||d.f.length<2||d.rid<=lastRid
   const v=room.view;const p=v&&v.players.find(x=>x.id===d.by);const b=ballFor(d.by,p?p.color:COLORS[0]);b.drop=0;b.sinking=false;setVisible(b,true);placeBall(b,d.from[0],d.from[1]);
   for(const o of balls.values())o.ring.visible=false;
   waiting=false;arrow.visible=false;$('hint').hidden=true;$('meter').hidden=true;$('acts').innerHTML='';
-  replay={d,t:0,hi:0};const ms=d.f.length/2/60*1000;replayUntil=performance.now()+ms;SFX.play('hit');
+  replay={d,t:0,hi:0};const ms=d.f.length/2/60*1000;replayUntil=performance.now()+ms;SFX.play('putt');
   const st=$('status');st.textContent=(d.by===(v&&v.me)?'Nice putt…':nameOf(d.by)+' is putting…');
   clearTimeout(holdT);holdT=setTimeout(()=>{if(replay&&replay.d===d){const n=d.f.length/2,bb=balls.get(d.by);if(bb)placeBall(bb,d.f[2*n-2]/1000,d.f[2*n-1]/1000);finishReplay()}},ms+2500)}
-function finishReplay(){const d=replay&&replay.d;replay=null;if(!d)return;const b=balls.get(d.by);
-  if(d.sunk&&b){b.sinking=true;SFX.play('ding')}
+function finishReplay(){const d=replay&&replay.d;replay=null;SFX.roll(0);if(!d)return;const b=balls.get(d.by);
+  if(d.sunk&&b){b.sinking=true;SFX.play('cup');setTimeout(()=>SFX.play('ding'),250)}
   if(d.water&&b){SFX.play('splash');setVisible(b,false)}
   holding=true;clearTimeout(holdT);holdT=setTimeout(()=>{holding=false;ui()},d.sunk?900:d.water?900:350)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&replay){const d=replay.d,n=d.f.length/2,b=balls.get(d.by);if(b)placeBall(b,d.f[2*n-2]/1000,d.f[2*n-1]/1000);finishReplay()}});
@@ -338,6 +339,7 @@ canvas.addEventListener('pointercancel',()=>{aim=null;arrow.visible=false;$('met
 let shown=null,lastN=0,lastTurn='';
 const nameOf=id=>{const v=shown||room.view;if(!v)return'';if(id===v.me)return'You';const p=v.players.find(x=>x.id===id);return p?p.name:'Golfer'};
 const total=p=>p.strokes.reduce((a,b)=>a+(b||0),0);
+let overSound=-1;
 function toPar(p,v){let s=0,par=0;p.strokes.forEach((n,i)=>{if(i<v.hole||(i===v.hole&&(p.holed||v.phase==='over'))){s+=n;par+=HOLES[i].par}});const d=s-par;return par?(d===0?'E':(d>0?'+':'')+d):''}
 let flashQ=[],flashBusy=false;
 function flash(t,sub,color){flashQ.push([t,sub,color]);if(!flashBusy)nextFlash()}
@@ -354,7 +356,7 @@ function ui(){
   const prev=shown;shown=v;
   if(v.last&&v.last.n>lastN){const L=v.last;
     if(prev&&L.label){const good=L.sunk&&L.strokes<=HOLES[L.hole].par;flash(L.label,(L.by===v.me?'You':nameOf(L.by))+(L.sunk?' · '+L.strokes+(L.strokes===1?' stroke':' strokes'):L.water?' · +1 stroke':''),good?'#2a9d3a':L.water?'#2477d6':'#e63946');
-      if(L.label==='Hole in one!'||(L.sunk&&L.strokes<HOLES[L.hole].par))SFX.play('win')}
+      if(L.label==='Hole in one!'||(L.sunk&&L.strokes<HOLES[L.hole].par)){SFX.play('win');SFX.play('cheer')}else if(L.sunk&&L.strokes===HOLES[L.hole].par)SFX.play('clap')}
     lastN=L.n}
   if(builtHole!==v.hole){clearBalls();buildHole(v.hole);if(prev||v.hole>0)flash('Hole '+(v.hole+1),HOLES[v.hole].name+' · Par '+HOLES[v.hole].par,'#2477d6')}
   else if(!prev)flash('Hole '+(v.hole+1),HOLES[v.hole].name+' · Par '+HOLES[v.hole].par,'#2477d6');
@@ -372,6 +374,7 @@ function ui(){
   let main='',sub='';const h=HOLES[v.hole];
   if(room.status&&!room.isHost)main=room.status;
   else if(v.phase==='over'){main=v.winners.includes(v.me)?(v.winners.length>1?'Tie for the win!':(v.players.length>1?'You win! 🏆':'Round complete!')):nameOf(v.winners[0])+' wins';
+    if(overSound!==lastN){overSound=lastN;setTimeout(()=>SFX.play(v.winners.includes(v.me)?'cheer':'lose'),600)}
     const par=HOLES.slice(0,v.H).reduce((a,x)=>a+x.par,0);sub='Final: '+v.players.map(p=>(p.id===v.me?'You':p.name)+' '+total(p)).join(' · ')+' · Par '+par;
     if(room.isHost)acts.append(btn('Play again',()=>room.act({k:'again'})));acts.append(btn('Scorecard',openCard,'ghost'),btn('Leave',leave,'ghost'))}
   else{const curP=v.players.find(p=>p.id===v.cur);const mine=v.cur===v.me;
@@ -411,7 +414,7 @@ for(const s of $('seg').children)s.addEventListener('click',()=>room.act({k:'hol
 $('nick').value=(()=>{try{return localStorage.getItem('gn-name')||''}catch(e){return''}})();
 const nick=()=>{const n=$('nick').value.trim().slice(0,16);try{localStorage.setItem('gn-name',n)}catch(e){}return n||'Player'};
 function needLib(){if(room.ready())return false;$('lobbyNote').textContent='Couldn’t load the connection library. Check your internet and reload.';return true}
-function reset(){shown=null;lastN=0;lastTurn='';holding=false;replay=null;waiting=false;lastRid=0;clearBalls();flashQ=[];camMode='hole'}
+function reset(){overSound=-1;shown=null;lastN=0;lastTurn='';holding=false;replay=null;waiting=false;lastRid=0;clearBalls();flashQ=[];camMode='hole'}
 $('create').addEventListener('click',()=>{if(needLib())return;solo=practice=false;reset();newGame(6);room.host(nick())});
 $('solo').addEventListener('click',()=>{if(needLib())return;solo=true;practice=false;reset();newGame(6);room.host(nick());room.addBot('Birdie Bot');room.act({k:'start'})});
 $('practice').addEventListener('click',()=>{if(needLib())return;solo=true;practice=true;reset();newGame(6);room.host(nick());room.act({k:'start'})});
