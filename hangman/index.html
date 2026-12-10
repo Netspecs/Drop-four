@@ -250,7 +250,7 @@ function render(){
   // scoring
   const key=(online?net.code:mode)+':'+g;
   if(s.over&&!counted.has(key)){counted.add(key);const w=s.solved?guesser:setter;score[w]++;
-    if(lastGuessN>=0)setTimeout(()=>SFX.play(online?(w===me?'win':'lose'):(mode==='solo'?(w==='yel'?'win':'lose'):'win')),350)}
+    if(lastGuessN>=0){const good=online?w===me:(mode==='solo'?w==='yel':true);setTimeout(()=>SFX.play(good?'win':'lose'),350);if(good)setTimeout(()=>SFX.play(s.solved?'cheer':'clap'),700);if(s.lost)SFX.play('chalk')}}
   $('sA').textContent=score.yel+(score.yel===1?' point':' points');$('sB').textContent=score.pink+(score.pink===1?' point':' points');
   $('nA').textContent=N.yel;$('nB').textContent=N.pink;
   const active=!s.set?setter:(s.over?null:guesser);
@@ -293,7 +293,7 @@ function render(){
   $('keys').classList.toggle('off',!canGuess);
   for(const k of $('keys').querySelectorAll('.key')){const L=k.dataset.l,used=s.guessed.has(L);
     k.classList.toggle('hit',used&&s.word.includes(L));k.classList.toggle('miss',used&&!s.word.includes(L));k.disabled=!canGuess||used}
-  if(fresh&&lastGuessN>=0&&!s.over)SFX.play(s.word.includes(fresh)?'ding':'buzz');
+  if(fresh&&lastGuessN>=0&&!s.over){if(s.word.includes(fresh))SFX.play('ding');else{SFX.play('buzz');setTimeout(()=>SFX.play('chalk'),180)}}
   lastGuessN=s.order.length;
 
   // status

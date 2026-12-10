@@ -271,7 +271,7 @@ function loop(){
       if(r.t<n-1)done=false;
       const x=(p[3*i]+(p[3*j]-p[3*i])*k)/1000,y=(p[3*i+1]+(p[3*j+1]-p[3*i+1])*k)/1000,z=(p[3*i+2]+(p[3*j+2]-p[3*i+2])*k)/1000;
       const md=modeAt(x,y,z);m.visible=true;placeBag(m,x,y,z,md,id===r.d.bag?dt*9:0);
-      if(id===r.d.bag){if(md!=='air'&&!r.landed){r.landed=true;SFX.play(md==='board'?'drop':'tick')}if(md==='air')camT=y<1.1&&z<-4?'board':camT}
+      if(id===r.d.bag){if(md!=='air'&&!r.landed){r.landed=true;SFX.play(md==='board'?'thud':'plop')}if(md==='air')camT=y<1.1&&z<-4?'board':camT}
       else if(!r.knock&&r.t>2){r.knock=true;SFX.play('hit')}}
     if(r.t>30&&camT==='throw')camT='board';
     if(done)finishReplay()}
@@ -290,7 +290,7 @@ function startReplay(d){if(!d||!d.paths||d.rid<=lastRid)return;lastRid=d.rid;
   $('status').textContent=(d.by===(v&&v.me)?'Nice toss…':nameOf(d.by)+' is tossing…');camT='throw';
   clearTimeout(holdT);holdT=setTimeout(()=>{if(replay&&replay.d===d)finishReplay()},n/60*1000+2500)}
 function finishReplay(){const d=replay&&replay.d;replay=null;if(!d)return;
-  if(d.result==='hole')SFX.play('ding');
+  if(d.result==='hole'){SFX.play('ding');setTimeout(()=>SFX.play('clap'),200)}
   holding=true;clearTimeout(holdT);holdT=setTimeout(()=>{holding=false;ui()},d.result==='hole'?1300:900)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&replay)finishReplay()});
 
@@ -310,7 +310,7 @@ canvas.addEventListener('pointerup',()=>{if(!aim)return;const a=aim;aim=null;$('
 canvas.addEventListener('pointercancel',()=>{aim=null;$('meter').hidden=true;held.visible=false});
 
 /* =================== UI =================== */
-let shown=null,lastN=0,shownRound=0,lastTurn='';
+let overSound=-1,shown=null,lastN=0,shownRound=0,lastTurn='';
 const nameOf=id=>{const v=shown||room.view;if(!v)return'';if(id===v.me)return'You';const p=v.players.find(x=>x.id===id);return p?p.name:'Player'};
 let flashQ=[],flashBusy=false;
 function flash(t,sub,color){flashQ.push([t,sub,color]);if(!flashBusy)nextFlash()}
@@ -352,7 +352,7 @@ function renderHud(v,pausing){
   else if(v.phase==='over'){const me=v.winners.includes(v.me);
     main=v.practice?'You reached '+v.players[0].total+'!':me?(v.winners.length>1?'Tie for the win!':'You win! 🏆'):nameOf(v.winners[0])+' wins';
     sub=v.practice?'In '+v.round+(v.round===1?' round':' rounds'):'Final: '+v.players.map(p=>(p.id===v.me?'You':p.name)+' '+p.total).join(' · ');
-    if(me||v.practice)SFX.play('win');
+    if(overSound!==lastN){overSound=lastN;SFX.play(me||v.practice?'win':'lose');if(me||v.practice)setTimeout(()=>SFX.play('cheer'),400)}
     if(room.isHost)acts.append(btn('Play again',()=>room.act({k:'again'})));acts.append(btn('Leave',leave,'ghost'))}
   else{const curP=v.players.find(p=>p.id===v.cur),mine=v.cur===v.me;
     main=mine?'Your toss':(curP?curP.name:'…')+(curP&&!curP.connected&&!curP.bot?' is away':' is up');
@@ -387,7 +387,7 @@ for(const s of $('seg').children)s.addEventListener('click',()=>room.act({k:'tar
 $('nick').value=(()=>{try{return localStorage.getItem('gn-name')||''}catch(e){return''}})();
 const nick=()=>{const n=$('nick').value.trim().slice(0,16);try{localStorage.setItem('gn-name',n)}catch(e){}return n||'Player'};
 function needLib(){if(room.ready())return false;$('lobbyNote').textContent='Couldn’t load the connection library. Check your internet and reload.';return true}
-function reset(){shown=null;lastN=0;lastTurn='';holding=false;replay=null;waiting=false;lastRid=0;lastP=null;shownRound=0;clearBags();flashQ=[];camT='throw'}
+function reset(){overSound=-1;shown=null;lastN=0;lastTurn='';holding=false;replay=null;waiting=false;lastRid=0;lastP=null;shownRound=0;clearBags();flashQ=[];camT='throw'}
 $('create').addEventListener('click',()=>{if(needLib())return;solo=practice=false;reset();newGame(21);room.host(nick())});
 $('solo').addEventListener('click',()=>{if(needLib())return;solo=true;practice=false;reset();newGame(21);room.host(nick());room.addBot('Sandbagger');room.act({k:'start'})});
 $('practice').addEventListener('click',()=>{if(needLib())return;solo=true;practice=true;reset();newGame(21);room.host(nick());room.act({k:'start'})});
