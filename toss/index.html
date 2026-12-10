@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Backyard Toss</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: summer cookout in the backyard, friendly trash talk, fine for kids and grandparents
+   IDEA: the slanted wooden board with a hole at the far end of the lawn, a bag in your hand
+   PICTURE: full-screen 3D lawn at golden hour, painted board, fence and trees behind it, bags arcing through the air
+   COLOUR and TYPE: lawn green, warm sunset sky, painted board in barn red and cream; player bags in bright cloth colours; Lilita One for signs, Nunito for text
+   LAYOUT: lawn fills the screen; scores across the top, status under it, bags left and the power meter at the bottom */
+:root{--ink:#2a1d12;--muted:#6b5a48;--panel:rgba(255,250,240,.92);--line:rgba(42,29,18,.16);--red:#c8452f;--cream:#fff3dc;--sun:#ffb547;--green:#3d8b37}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#f7c98a;color:var(--ink);font:16px/1.45 Nunito,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+button,input{font:inherit}
+canvas#yard{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.btn{min-height:46px;padding:0 18px;border-radius:14px;border:0;background:var(--red);color:#fff;font-weight:800;cursor:pointer;box-shadow:0 4px 0 #86291a}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #86291a}
+.btn.ghost{background:var(--panel);color:var(--ink);box-shadow:0 3px 0 var(--line);border:1px solid var(--line)}
+.btn:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.btn[disabled]{opacity:.45;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="yard" aria-label="Backyard with a bean bag board"></canvas>
+
+<style>
+.overlay{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:linear-gradient(180deg,rgba(255,190,120,.3),rgba(40,70,30,.6));overflow:auto;z-index:5}
+.panel{width:min(440px,100%);background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:0 20px 40px -24px rgba(0,0,0,.5)}
+.back{display:inline-block;color:var(--muted);text-decoration:none;font-weight:700;margin-bottom:6px;padding:6px 0}
+h1{font:400 clamp(40px,11vw,56px)/1 "Lilita One",sans-serif;margin:0 0 6px;color:var(--red);letter-spacing:.5px}
+h1 span{color:var(--green)}
+.sub{color:var(--muted);margin:0 0 18px}
+label{display:block;font-weight:800;margin:0 0 6px}
+input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font-size:17px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>input{flex:1 1 140px}
+.stack>*+*{margin-top:14px}.full{width:100%}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:14px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.note{font-size:14px;color:var(--muted);margin:4px 0 0}
+.plist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.plist li{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-height:46px}
+.plist .dot{width:22px;height:22px;border-radius:6px;flex:none;box-shadow:inset -3px -3px 0 rgba(0,0,0,.18)}
+.plist .nm{flex:1;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plist .tag{font-size:13px;color:var(--muted)}
+.plist button{min-height:34px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--muted);cursor:pointer}
+.codeline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted)}
+.codeline b{color:var(--ink);font-size:24px;letter-spacing:5px}
+.codeline .btn{min-height:38px;padding:0 12px;font-size:14px}
+.seg{display:flex;gap:8px}.seg button{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:800;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--green);color:#fff;border-color:var(--green)}
+.rules{font-size:14px;color:var(--muted);margin:0;padding-left:18px}
+</style>
+<div class="overlay" id="lobby">
+  <div class="panel stack">
+    <div><a class="back" href="../">← All games</a>
+      <h1>Backyard <span>Toss</span></h1>
+      <p class="sub">Toss bean bags at the board across the lawn. On the board is 1 point, through the hole is 3. First to 21 wins.</p></div>
+    <div><label for="nick">Your name</label><input id="nick" maxlength="16" placeholder="e.g. Jack" autocomplete="off"></div>
+    <button class="btn full" id="create">Start an online game</button>
+    <div class="or">or join a game</div>
+    <div><label for="code">Game code</label>
+      <div class="row"><input id="code" maxlength="4" placeholder="4 letters" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:4px"><button class="btn" id="join">Join</button></div></div>
+    <div class="or">on this phone</div>
+    <div class="row"><button class="btn ghost" style="flex:1" id="practice">Practice</button><button class="btn ghost" style="flex:1" id="solo">Vs computer</button></div>
+    <p class="note" id="lobbyNote">Start a game, share the link, then tap Start when everyone’s in. 2 to 4 players.</p>
+  </div>
+</div>
+<div class="overlay" id="wait" hidden>
+  <div class="panel stack">
+    <h1 style="font-size:32px">Game <span id="wCode"></span></h1>
+    <div class="codeline" id="wShare"><span>Invite:</span><button class="btn" id="share">Share link</button><button class="btn ghost" id="copy">Copy link</button></div>
+    <ul class="plist" id="plist"></ul>
+    <div><label>Play to</label><div class="seg" id="seg"><button data-t="11" aria-pressed="false">Quick · 11</button><button data-t="21" aria-pressed="true">Full · 21</button></div></div>
+    <ul class="rules"><li>Everyone throws 4 bags a round, taking turns.</li><li>On the board 1, in the hole 3. Knock other bags around!</li></ul>
+    <p class="note" id="wNote"></p>
+    <div class="row" id="wBtns"></div>
+  </div>
+</div>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;display:none}
+#scores{position:absolute;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+#scores::-webkit-scrollbar{display:none}
+.sc{flex:none;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:4px 10px;min-width:82px;color:var(--ink)}
+.sc.on{border-color:var(--red);box-shadow:0 0 0 3px rgba(200,69,47,.25)}
+.sc .n{font-size:13px;font-weight:800;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center;gap:5px}
+.sc .n i{width:11px;height:11px;border-radius:3px;flex:none}
+.sc .t{font:400 20px/1.15 "Lilita One"}
+.sc .t small{font:800 13px Nunito;color:var(--green);margin-left:5px}
+#status{position:absolute;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 66px);margin:0 auto;width:fit-content;max-width:calc(100% - 20px);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:5px 14px;font-weight:800;text-align:center}
+#status small{display:block;font-weight:700;color:var(--muted);font-size:13px}
+#hand{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 108px);transform:translateX(-50%);display:flex;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 10px}
+#hand i{width:18px;height:18px;border-radius:5px;box-shadow:inset -2px -2px 0 rgba(0,0,0,.2)}
+#hand i.used{opacity:.22}
+#hint{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 70px);transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:800;white-space:nowrap;color:var(--muted)}
+#meter{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 70px);transform:translateX(-50%);width:min(72vw,300px);height:22px;border-radius:999px;background:var(--panel);border:2px solid #fff;overflow:hidden;box-shadow:0 4px 12px -6px rgba(0,0,0,.4)}
+#meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#6cbf4a,#ffb547 60%,#c8452f)}
+#meter b{position:absolute;top:-2px;bottom:-2px;width:3px;background:var(--ink);border-radius:2px;display:none}
+#acts{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;gap:8px;justify-content:center;flex-wrap:wrap;pointer-events:auto}
+#flash{position:fixed;left:50%;top:36%;transform:translate(-50%,-50%) scale(.7);font:400 clamp(38px,11vw,66px)/1.05 "Lilita One";opacity:0;pointer-events:none;transition:opacity .25s,transform .3s cubic-bezier(.3,1.6,.6,1);text-align:center;z-index:3;color:#fff;text-shadow:3px 3px 0 var(--red),0 0 20px rgba(0,0,0,.25);width:92vw}
+#flash.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#flash small{display:block;font:800 .34em Nunito;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.7);margin-top:6px}
+</style>
+<div id="hud">
+  <div id="scores"></div>
+  <div id="status" aria-live="polite"></div>
+  <div id="hand" hidden></div>
+  <div id="hint" hidden></div>
+  <div id="meter" hidden><i id="meterFill"></i><b id="meterLast"></b></div>
+  <div id="acts"></div>
+</div>
+<div id="flash"></div>
+
+<script src="../shared/sfx.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script src="../shared/config.js"></script>
+<script src="../shared/room.js"></script>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+import { simulate, botThrow, pointsFor, W, L, FRONT_H, BACK_H, Z_FRONT, SIN, COS, HOLE_S, HOLE_R, toWorld, surfY } from './sim.js';
+const $=id=>document.getElementById(id);
+const COLORS=['#e63946','#2f7df6','#ffbe0b','#8e44ad'],BAGS=4;
+
+/* =================== HOST GAME =================== */
+let G=null,practice=false,solo=false;
+function newGame(t){G={phase:'lobby',target:t||21,players:[],order:[],round:0,k:0,bags:[],totals:{},last:null,n:0}}
+const ownerOf=bid=>G.players[+bid.split('-')[0]];
+function startRound(){G.round++;G.k=0;G.bags=[]}
+function begin(){const ids=room.players.filter(p=>p.connected||p.bot).map(p=>p.id);G.players=ids;G.order=ids.slice();
+  G.totals=Object.fromEntries(ids.map(id=>[id,0]));G.phase='play';G.last=null;G.round=0;startRound()}
+const curOf=()=>G.order[G.k%G.order.length];
+const nextBid=pid=>G.players.indexOf(pid)+'-'+Math.floor(G.k/G.order.length)+'-'+G.round;
+function roundPts(){return Object.fromEntries(G.players.map(id=>[id,pointsFor(G.bags,b=>ownerOf(b)===id)]))}
+function onAction(pid,a){
+  if(!G||!a)return;
+  if(a.k==='target'&&pid===room.me&&G.phase==='lobby'){G.target=a.t===11?11:21;room.broadcast();return}
+  if(a.k==='start'&&pid===room.me&&G.phase==='lobby'){if(room.players.filter(p=>p.connected||p.bot).length<(practice?1:2))return;begin();room.broadcast();botTick();return}
+  if(a.k==='again'&&pid===room.me&&G.phase==='over'){begin();room.broadcast();botTick();return}
+  if(a.k==='skip'&&pid===room.me&&G.phase==='play'){const p=room.players.find(x=>x.id===curOf());if(p&&!p.connected&&!p.bot){G.last={n:++G.n,by:p.id,skipped:true};advance()}return}
+  if(a.k==='toss'&&G.phase==='play'&&pid===curOf()){
+    const yaw=Number(a.a),pw=Number(a.p);if(!isFinite(yaw)||!isFinite(pw))return;
+    const bid=nextBid(pid);
+    const before=G.bags,res=simulate(G.bags,bid,Math.max(-0.25,Math.min(0.25,yaw)),Math.max(0,Math.min(1,pw)));
+    G.bags=res.bags;
+    const knocked=res.bags.filter(b=>b.id!==bid&&before.find(o=>o.id===b.id&&o.st!==b.st)).map(b=>({id:b.id,st:b.st,mine:ownerOf(b.id)===pid}));
+    room.emit({k:'toss',rid:++G.n,by:pid,bag:bid,paths:res.paths,result:res.result,round:G.round});
+    G.last={n:G.n,by:pid,result:res.result,knocked};
+    advance()}
+}
+function advance(){
+  G.k++;
+  if(G.k>=BAGS*G.order.length){
+    const pts=roundPts();for(const id of G.players)G.totals[id]+=pts[id];
+    G.last.roundDone={round:G.round,pts,bags:G.bags.slice()};
+    const best=Math.max(...G.players.map(id=>G.totals[id])),leaders=G.players.filter(id=>G.totals[id]===best);
+    if(best>=G.target&&(leaders.length===1||practice)){G.phase='over'}
+    else{const top=Math.max(...G.players.map(id=>pts[id]));const w=G.order.find(id=>pts[id]===top);   // the round's top scorer throws first next round
+      G.order=[w,...G.order.filter(x=>x!==w)];startRound()}}
+  room.broadcast();botTick()}
+function viewFor(pid){if(!G)return null;
+  const P=Object.fromEntries(room.players.map(p=>[p.id,p]));
+  const ids=G.phase==='lobby'?room.players.map(p=>p.id):G.players;
+  const n=G.order.length||1,pts=G.phase==='lobby'?{}:roundPts();
+  const players=ids.map((id,i)=>({id,name:P[id]?P[id].name:'Player',bot:!!(P[id]&&P[id].bot),connected:P[id]?P[id].connected:false,color:COLORS[i%4],
+    total:G.totals[id]||0,round:pts[id]||0,left:G.phase==='play'?BAGS-Math.ceil(Math.max(0,G.k-G.order.indexOf(id))/n):0}));
+  let winners=[];if(G.phase==='over'){const best=Math.max(...players.map(p=>p.total));winners=players.filter(p=>p.total===best).map(p=>p.id)}
+  return{phase:G.phase,target:G.target,me:pid,host:room.me,round:G.round,cur:G.phase==='play'?curOf():null,bags:G.bags,players,last:G.last,winners,practice}}
+let botT=null,busyUntil=0;
+function botTick(){clearTimeout(botT);if(!G||G.phase!=='play')return;const id=curOf(),p=room.players.find(x=>x.id===id);if(!p||!p.bot)return;
+  const wait=Math.max(1300,busyUntil-performance.now()+(G.last&&G.last.roundDone?3000:1200));
+  botT=setTimeout(()=>{if(!G||G.phase!=='play'||curOf()!==id)return;
+    const s=botThrow(G.bags,nextBid(id),b=>ownerOf(b)===id,0.5);onAction(id,{k:'toss',a:s.a,p:s.p})},wait)}
+
+/* =================== ROOM =================== */
+const room=GameRoom({prefix:'toss-netspecs-',maxPlayers:4,onChange:()=>ui(),onAction,viewFor,
+  canJoin:()=>!G||G.phase==='lobby',onEmit:d=>{if(d&&d.k==='toss')startReplay(d)}});
+
+/* =================== 3D YARD =================== */
+const canvas=$('yard');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();
+function tx(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
+scene.background=tx(16,256,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#6fa8dc');g.addColorStop(.5,'#f6c98d');g.addColorStop(.8,'#ffb27a');g.addColorStop(1,'#ffd7a8');x.fillStyle=g;x.fillRect(0,0,w,h)});
+scene.fog=new THREE.Fog('#f3c697',18,42);
+const camera=new THREE.PerspectiveCamera(30,1,.05,120);
+scene.add(new THREE.HemisphereLight('#ffe9cf','#4a6b2a',1.1));
+const sun=new THREE.DirectionalLight('#ffd9a8',2.1);sun.position.set(-5,7,-2);sun.target.position.set(0,0,-8);scene.add(sun,sun.target);
+sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-3,right:3,top:3,bottom:-3,near:1,far:20});
+// lawn with mowing stripes
+const lawnTex=tx(512,512,(x,w,h)=>{for(let i=0;i<8;i++){x.fillStyle=i%2?'#4f9a3a':'#5aa843';x.fillRect(i*w/8,0,w/8,h)}
+  for(let i=0;i<9000;i++){x.fillStyle=['#3f8a2e','#66b84d','#4a9436'][i%3];x.globalAlpha=Math.random()*.5;x.fillRect(Math.random()*w,Math.random()*h,1.5,3)}});
+lawnTex.wrapS=lawnTex.wrapT=THREE.RepeatWrapping;lawnTex.repeat.set(5,8);
+const lawn=new THREE.Mesh(new THREE.PlaneGeometry(40,60),new THREE.MeshStandardMaterial({map:lawnTex,roughness:1}));lawn.rotation.x=-Math.PI/2;lawn.position.set(0,0,-10);lawn.receiveShadow=true;scene.add(lawn);
+// throw line
+const tl=new THREE.Mesh(new THREE.PlaneGeometry(1.4,0.04),new THREE.MeshBasicMaterial({color:'#fff7e6'}));tl.rotation.x=-Math.PI/2;tl.position.set(0,0.003,-0.3);scene.add(tl);
+// the board: a slanted plank with a real hole
+const woodTex=tx(256,512,(x,w,h)=>{x.fillStyle='#d9a066';x.fillRect(0,0,w,h);for(let i=0;i<60;i++){x.strokeStyle=`rgba(120,70,30,${Math.random()*.25})`;x.lineWidth=1+Math.random()*2;x.beginPath();const X=Math.random()*w;x.moveTo(X,0);x.bezierCurveTo(X+8,h/3,X-8,2*h/3,X+4,h);x.stroke()}});
+const topTex=tx(305,610,(x,w,h)=>{x.drawImage(woodTex.image,0,0,w,h);
+  x.fillStyle='#b83a26';x.fillRect(0,0,w*.16,h);x.fillRect(w*.84,0,w*.16,h);       // red side stripes
+  x.fillStyle='#fff3dc';x.fillRect(w*.16,0,w*.03,h);x.fillRect(w*.81,0,w*.03,h);
+  const hy=h-(HOLE_S/L)*h;x.strokeStyle='#b83a26';x.lineWidth=10;x.beginPath();x.arc(w/2,hy,(HOLE_R/W)*w+16,0,Math.PI*2);x.stroke();   // ring round the hole
+  x.fillStyle='#2f5d8a';x.beginPath();x.arc(w/2,h*.62,34,0,Math.PI*2);x.fill();x.fillStyle='#fff3dc';x.font='bold 38px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('★',w/2,h*.62+2)});
+topTex.repeat.set(1/W,1/L);topTex.offset.set(.5,0);
+const boardG=new THREE.Group();scene.add(boardG);
+{const sh=new THREE.Shape();sh.moveTo(-W/2,0);sh.lineTo(W/2,0);sh.lineTo(W/2,L);sh.lineTo(-W/2,L);sh.lineTo(-W/2,0);
+  const hole=new THREE.Path();hole.absarc(0,HOLE_S,HOLE_R,0,Math.PI*2,true);sh.holes.push(hole);
+  const geo=new THREE.ExtrudeGeometry(sh,{depth:0.02,bevelEnabled:false,curveSegments:40});
+  const top=new THREE.Mesh(geo,[new THREE.MeshStandardMaterial({map:topTex,roughness:.7}),new THREE.MeshStandardMaterial({color:'#8a5a33',roughness:.8})]);
+  top.position.z=-0.02;top.castShadow=true;top.receiveShadow=true;
+  const tilt=new THREE.Group();tilt.add(top);tilt.rotation.x=-(Math.PI/2-Math.asin(SIN));tilt.position.set(0,FRONT_H,Z_FRONT);boardG.add(tilt);
+  const fm=new THREE.MeshStandardMaterial({color:'#7a4b28',roughness:.8});
+  // side rails under the top, a front lip and back legs
+  for(const sx of[-1,1]){const r=new THREE.Mesh(new THREE.BoxGeometry(0.03,0.07,L),fm);const g=new THREE.Group();g.add(r);r.position.set(sx*(W/2-0.015),-0.055,-L/2);g.rotation.x=Math.asin(SIN);g.position.set(0,FRONT_H,Z_FRONT);boardG.add(g);
+    // the side rail as a simple tilted box
+    const leg=new THREE.Mesh(new THREE.BoxGeometry(0.04,BACK_H-0.02,0.05),fm);leg.position.set(sx*(W/2-0.04),(BACK_H-0.02)/2,Z_FRONT-L*COS+0.06);leg.castShadow=true;boardG.add(leg)}
+  const lip=new THREE.Mesh(new THREE.BoxGeometry(W,FRONT_H,0.03),fm);lip.position.set(0,FRONT_H/2,Z_FRONT-0.015);boardG.add(lip);
+  const back=new THREE.Mesh(new THREE.BoxGeometry(W,0.08,0.03),fm);back.position.set(0,BACK_H-0.06,Z_FRONT-L*COS+0.015);boardG.add(back);
+  // dark inside the hole so it reads as a hole
+  const inner=new THREE.Mesh(new THREE.CylinderGeometry(HOLE_R,HOLE_R,0.12,32,1,true),new THREE.MeshBasicMaterial({color:'#1a0f08',side:THREE.BackSide}));
+  const [hx,hy,hz]=toWorld(0,HOLE_S,-0.06);inner.position.set(hx,hy,hz);inner.rotation.x=Math.asin(SIN);boardG.add(inner);
+  const shadowDisc=new THREE.Mesh(new THREE.CircleGeometry(1,32),new THREE.MeshBasicMaterial({color:'#000',transparent:true,opacity:.22,depthWrite:false}));
+  shadowDisc.scale.set(W*.75,L*.6,1);shadowDisc.rotation.x=-Math.PI/2;shadowDisc.position.set(0,0.004,Z_FRONT-L*COS/2);boardG.add(shadowDisc)}
+// fence, trees and string lights
+{const fenceTex=tx(256,128,(x,w,h)=>{x.fillStyle='#c79a6b';x.fillRect(0,0,w,h);for(let i=0;i<8;i++){x.fillStyle=i%2?'#b88a5c':'#d2a676';x.fillRect(i*32+1,0,30,h);x.fillStyle='rgba(0,0,0,.15)';x.fillRect(i*32,0,1,h)}});
+  fenceTex.wrapS=THREE.RepeatWrapping;fenceTex.repeat.set(10,1);
+  const fence=new THREE.Mesh(new THREE.PlaneGeometry(30,1.7),new THREE.MeshStandardMaterial({map:fenceTex,roughness:.9}));fence.position.set(0,0.85,-14);scene.add(fence);
+  let seed=42;const rnd=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646};
+  for(let k=0;k<16;k++){const x=(k%2?1:-1)*(3+rnd()*9),z=-4-rnd()*14,s=1+rnd()*1.3,t=new THREE.Group();
+    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.09*s,.13*s,1.4*s,7),new THREE.MeshStandardMaterial({color:'#6b4325'}));trunk.position.y=.7*s;t.add(trunk);
+    for(let j=0;j<3;j++){const b=new THREE.Mesh(new THREE.SphereGeometry(.75*s*(1-j*.15),10,8),new THREE.MeshStandardMaterial({color:['#3f7d34','#4b9140','#356b2c'][(k+j)%3],roughness:.95}));b.position.set((rnd()-.5)*.6*s,(1.6+j*.45)*s,(rnd()-.5)*.6*s);t.add(b)}
+    t.position.set(x,0,z);scene.add(t)}
+  const bulbs=new THREE.Group();const bulbMat=new THREE.MeshBasicMaterial({color:'#fff1b8'});
+  for(let i=0;i<=28;i++){const t=i/28,x=-6+12*t,y=3.1-Math.sin(t*Math.PI)*0.7;const b=new THREE.Mesh(new THREE.SphereGeometry(.05,8,6),bulbMat);b.position.set(x,y,-12.5);bulbs.add(b)}
+  scene.add(bulbs)}
+
+/* bean bags */
+const bagGeo=new THREE.SphereGeometry(1,18,12);
+const bagMeshes=new Map();
+function bagFor(id,color){let m=bagMeshes.get(id);if(m)return m;
+  m=new THREE.Mesh(bagGeo,new THREE.MeshStandardMaterial({color,roughness:.85}));m.scale.set(.078,.024,.078);m.castShadow=true;scene.add(m);bagMeshes.set(id,m);return m}
+function clearBags(){for(const m of bagMeshes.values())scene.remove(m);bagMeshes.clear()}
+function colorOfBag(bid,v){const p=v&&v.players[+bid.split('-')[0]];return p?p.color:COLORS[+bid.split('-')[0]%4]}
+function placeBag(m,x,y,z,mode,spin){m.position.set(x,y,z);
+  if(mode==='board'){m.rotation.set(Math.asin(SIN),m.rotation.y,0)}
+  else if(mode==='grass'){m.rotation.set(0,m.rotation.y,0)}
+  else if(mode==='air'){m.rotation.x+=spin*0.6;m.rotation.y+=spin}}
+function bagState(b){if(b.st==='board'){const [x,y,z]=toWorld(b.u,b.s,0.022);return[x,y,z,'board']}
+  if(b.st==='hole'){const [x,y,z]=toWorld(b.u,b.s,-0.13);return[x,y,z,'board']}return[b.x,0.022,b.z,'grass']}
+function modeAt(x,y,z){const s=(Z_FRONT-z)/COS;if(Math.abs(x)<=W/2+0.01&&s>=-0.01&&s<=L+0.01&&y-surfY(s)<0.05)return'board';if(y<0.05)return'grass';return'air'}
+
+/* =================== CAMERA, LOOP =================== */
+const throwCam={pos:new THREE.Vector3(0,1.6,1.2),look:new THREE.Vector3(0,0.12,-8.1)};
+const boardCam={pos:new THREE.Vector3(0,1.35,-5.6),look:new THREE.Vector3(0,0.1,-8.25)};
+let camT='throw';const camPos=throwCam.pos.clone(),curLook=throwCam.look.clone();camera.position.copy(camPos);
+function fit(){const w=innerWidth,h=innerHeight,a=w/h;renderer.setSize(w,h,false);camera.aspect=a;camera.fov=a<.75?36:a<1.2?30:24;camera.updateProjectionMatrix()}
+addEventListener('resize',fit);fit();
+let replay=null,holding=false,holdT=null;
+const clock=new THREE.Clock();
+function loop(){
+  const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+  if(replay){const r=replay;r.t+=dt*60;let done=true;
+    for(const id in r.d.paths){const p=r.d.paths[id],n=p.length/3,i=Math.min(n-1,Math.floor(r.t)),j=Math.min(n-1,i+1),k=Math.min(1,r.t-i),m=bagMeshes.get(id);if(!m)continue;
+      if(r.t<n-1)done=false;
+      const x=(p[3*i]+(p[3*j]-p[3*i])*k)/1000,y=(p[3*i+1]+(p[3*j+1]-p[3*i+1])*k)/1000,z=(p[3*i+2]+(p[3*j+2]-p[3*i+2])*k)/1000;
+      const md=modeAt(x,y,z);m.visible=true;placeBag(m,x,y,z,md,id===r.d.bag?dt*9:0);
+      if(id===r.d.bag){if(md!=='air'&&!r.landed){r.landed=true;SFX.play(md==='board'?'drop':'tick')}if(md==='air')camT=y<1.1&&z<-4?'board':camT}
+      else if(!r.knock&&r.t>2){r.knock=true;SFX.play('hit')}}
+    if(r.t>30&&camT==='throw')camT='board';
+    if(done)finishReplay()}
+  const tgt=camT==='board'?boardCam:throwCam,kk=Math.min(1,dt*(camT==='board'?2.4:3));camPos.lerp(tgt.pos,kk);curLook.lerp(tgt.look,kk);
+  camera.position.copy(camPos);camera.lookAt(curLook);
+  renderer.render(scene,camera);requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+
+/* =================== THROWS =================== */
+let waiting=false,lastRid=0,lastP=null;
+function startReplay(d){if(!d||!d.paths||d.rid<=lastRid)return;lastRid=d.rid;
+  const v=room.view;if(v&&d.round!==shownRound){clearBags();shownRound=d.round}
+  bagFor(d.bag,colorOfBag(d.bag,v));
+  waiting=false;$('hint').hidden=true;$('meter').hidden=true;$('acts').innerHTML='';$('hand').hidden=true;
+  replay={d,t:0};let n=0;for(const id in d.paths)n=Math.max(n,d.paths[id].length/3);busyUntil=performance.now()+n/60*1000+1200;SFX.play('whoosh');
+  $('status').textContent=(d.by===(v&&v.me)?'Nice toss…':nameOf(d.by)+' is tossing…');camT='throw';
+  clearTimeout(holdT);holdT=setTimeout(()=>{if(replay&&replay.d===d)finishReplay()},n/60*1000+2500)}
+function finishReplay(){const d=replay&&replay.d;replay=null;if(!d)return;
+  if(d.result==='hole')SFX.play('ding');
+  holding=true;clearTimeout(holdT);holdT=setTimeout(()=>{holding=false;ui()},d.result==='hole'?1300:900)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&replay)finishReplay()});
+
+/* =================== INPUT =================== */
+const myTurn=()=>{const v=shown;return!!(v&&v.phase==='play'&&v.cur===v.me&&!replay&&!holding&&!waiting)};
+let aim=null;const held=new THREE.Mesh(bagGeo,new THREE.MeshStandardMaterial({color:'#fff',roughness:.85}));held.scale.set(.078,.024,.078);held.visible=false;scene.add(held);
+canvas.addEventListener('pointerdown',e=>{if(!myTurn())return;aim={sx:e.clientX,sy:e.clientY,p:0,a:0};const mp=shown.players.find(p=>p.id===shown.me);if(mp)held.material.color.set(mp.color);try{canvas.setPointerCapture(e.pointerId)}catch(_){} });
+canvas.addEventListener('pointermove',e=>{if(!aim)return;const dx=e.clientX-aim.sx,up=aim.sy-e.clientY;
+  aim.p=Math.max(0,Math.min(1,up/(0.5*Math.min(innerHeight,760))));aim.a=Math.max(-0.2,Math.min(0.2,Math.atan2(dx,Math.max(40,up))*0.22));
+  if(up<12){$('meter').hidden=true;$('hint').hidden=false;return}
+  $('hint').hidden=true;$('meter').hidden=false;$('meterFill').style.width=Math.round(aim.p*100)+'%';
+  held.visible=true;held.position.set(aim.a*6,0.9+aim.p*0.4,-0.3);held.rotation.set(-0.4,aim.a*3,0)});
+canvas.addEventListener('pointerup',()=>{if(!aim)return;const a=aim;aim=null;$('meter').hidden=true;held.visible=false;
+  if(a.p<0.08||!myTurn()){$('hint').hidden=!myTurn();return}
+  waiting=true;lastP=a.p;$('status').textContent='Tossing…';room.act({k:'toss',a:a.a,p:a.p});
+  setTimeout(()=>{if(waiting){waiting=false;ui()}},4000)});
+canvas.addEventListener('pointercancel',()=>{aim=null;$('meter').hidden=true;held.visible=false});
+
+/* =================== UI =================== */
+let shown=null,lastN=0,shownRound=0,lastTurn='';
+const nameOf=id=>{const v=shown||room.view;if(!v)return'';if(id===v.me)return'You';const p=v.players.find(x=>x.id===id);return p?p.name:'Player'};
+let flashQ=[],flashBusy=false;
+function flash(t,sub,color){flashQ.push([t,sub,color]);if(!flashBusy)nextFlash()}
+function nextFlash(){const x=flashQ.shift();if(!x){flashBusy=false;return}flashBusy=true;const[t,sub,color]=x,f=$('flash');f.innerHTML='';f.style.textShadow=`3px 3px 0 ${color||'#c8452f'},0 0 20px rgba(0,0,0,.25)`;
+  f.append(t);if(sub){const s=document.createElement('small');s.textContent=sub;f.append(s)}f.classList.add('show');
+  setTimeout(()=>{f.classList.remove('show');setTimeout(nextFlash,280)},1600)}
+function btn(label,fn,cls){const b=document.createElement('button');b.className='btn '+(cls||'');b.textContent=label;b.addEventListener('click',fn);return b}
+function drawBags(list,v){const keep=new Set(list.map(b=>b.id));for(const[id,m]of bagMeshes)if(!keep.has(id)){scene.remove(m);bagMeshes.delete(id)}
+  for(const b of list){const m=bagFor(b.id,colorOfBag(b.id,v));const[x,y,z,md]=bagState(b);m.visible=true;placeBag(m,x,y,z,md)}}
+function ui(){
+  const v=room.view;
+  if(!v){if(room.active||!$('wait').hidden)showWait(null);return}
+  if(v.phase==='lobby'){showWait(v);return}
+  if(replay||holding)return;
+  $('wait').hidden=true;$('lobby').hidden=true;$('hud').style.display='block';
+  const prev=shown;shown=v;camT='throw';
+  let rd=null;
+  if(v.last&&v.last.n>lastN){const L=v.last;
+    if(prev&&!L.skipped){const who=L.by===v.me?'You':nameOf(L.by);
+      if(L.result==='hole')flash('In the hole!',who+' · 3 points','#3d8b37');
+      else if(L.result==='board')flash('On the board',who+' · 1 point','#c8452f');
+      else flash('In the grass',who,'#6b5a48');
+      const k=(L.knocked||[]).find(x=>x.st==='hole');if(k)flash(k.mine?'Pushed it in!':'Knocked in!',nameOf(L.by)+' bumped a bag through the hole','#3d8b37')}
+    rd=L.roundDone||null;lastN=L.n}
+  if(rd&&prev){drawBags(rd.bags,v);const parts=v.players.map(p=>(p.id===v.me?'You':p.name)+' +'+(rd.pts[p.id]||0)).join(' · ');
+    flash('Round '+rd.round+' done',parts,'#2f5d8a');holding=true;clearTimeout(holdT);holdT=setTimeout(()=>{holding=false;shownRound=v.round;drawBags(v.bags,v);ui()},2600);
+    renderHud(v,rd.round);return}
+  shownRound=v.round;drawBags(v.bags,v);
+  renderHud(v,false)}
+function renderHud(v,pausing){
+  const sc=$('scores');sc.innerHTML='';
+  for(const p of v.players){const d=document.createElement('div');d.className='sc'+(p.id===v.cur&&!pausing?' on':'');
+    const n=document.createElement('div');n.className='n';const i=document.createElement('i');i.style.background=p.color;n.append(i,(p.id===v.me?'You':p.name)+(p.bot?' 🤖':''));
+    const t=document.createElement('div');t.className='t';t.textContent=p.total;if(v.phase==='play'&&p.round){const sm=document.createElement('small');sm.textContent='+'+p.round;t.append(sm)}d.append(n,t);sc.append(d)}
+  const st=$('status');st.innerHTML='';const acts=$('acts');acts.innerHTML='';$('hint').hidden=true;$('hand').hidden=true;
+  let main='',sub='';
+  if(room.status&&!room.isHost)main=room.status;
+  else if(pausing){main='Round '+pausing+' done';sub='First to '+v.target}
+  else if(v.phase==='over'){const me=v.winners.includes(v.me);
+    main=v.practice?'You reached '+v.players[0].total+'!':me?(v.winners.length>1?'Tie for the win!':'You win! 🏆'):nameOf(v.winners[0])+' wins';
+    sub=v.practice?'In '+v.round+(v.round===1?' round':' rounds'):'Final: '+v.players.map(p=>(p.id===v.me?'You':p.name)+' '+p.total).join(' · ');
+    if(me||v.practice)SFX.play('win');
+    if(room.isHost)acts.append(btn('Play again',()=>room.act({k:'again'})));acts.append(btn('Leave',leave,'ghost'))}
+  else{const curP=v.players.find(p=>p.id===v.cur),mine=v.cur===v.me;
+    main=mine?'Your toss':(curP?curP.name:'…')+(curP&&!curP.connected&&!curP.bot?' is away':' is up');
+    sub='Round '+v.round+' · first to '+v.target+(curP?' · bag '+(BAGS-curP.left+1)+' of '+BAGS:'');
+    if(curP){const h=$('hand');h.innerHTML='';for(let k=0;k<BAGS;k++){const i=document.createElement('i');i.style.background=curP.color;if(k>=curP.left)i.className='used';h.append(i)}h.hidden=false}
+    if(mine){$('hint').hidden=false;$('hint').textContent='Swipe up to toss. Longer swipe, longer toss';
+      const mb=$('meterLast');if(lastP!==null){mb.style.display='block';mb.style.left=(lastP*100)+'%'}else mb.style.display='none';
+      const key=v.round+':'+curP.left;if(lastTurn!==key&&v.players.length>1)SFX.play('go');lastTurn=key}
+    if(room.isHost&&curP&&!curP.connected&&!curP.bot)acts.append(btn('Skip '+curP.name,()=>room.act({k:'skip'}),'ghost'));
+    acts.append(btn('Menu',openMenu,'ghost'))}
+  st.append(main);if(sub){const s=document.createElement('small');s.textContent=sub;st.append(s)}
+}
+function openMenu(){const acts=$('acts');acts.innerHTML='';if(!solo)acts.append(btn('Share link',share,'ghost'));acts.append(btn('Leave',leave,'ghost'),btn('Close',()=>ui(),'ghost'))}
+function showWait(v){
+  $('lobby').hidden=true;$('hud').style.display='none';$('wait').hidden=false;$('wCode').textContent=room.code;
+  const list=$('plist');list.innerHTML='';
+  (v?v.players:[]).forEach(p=>{const li=document.createElement('li');const d=document.createElement('span');d.className='dot';d.style.background=p.color;
+    const nm=document.createElement('span');nm.className='nm';nm.textContent=p.name+(p.id===v.me?' (you)':'');
+    const tg=document.createElement('span');tg.className='tag';tg.textContent=p.bot?'Computer':p.id===v.host?'Host':p.connected?'Ready':'Reconnecting…';li.append(d,nm,tg);
+    if(room.isHost&&p.id!==room.me){const x=document.createElement('button');x.textContent='Remove';x.addEventListener('click',()=>room.removePlayer(p.id));li.append(x)}list.append(li)});
+  for(const s of $('seg').children){s.setAttribute('aria-pressed',v?String(+s.dataset.t===v.target):'false');s.disabled=!room.isHost}
+  const b=$('wBtns');b.innerHTML='';const n=v?v.players.length:0;
+  if(!v)$('wNote').textContent=room.status||'Connecting…';
+  else if(room.isHost){$('wNote').textContent=room.status||(n<2?'Waiting for players — share the link, or add a computer.':n+' players ready.');
+    if(n<4)b.append(btn('Add computer',()=>room.addBot(['Sandbagger','Lucky Lou','Hole Hunter','Backyard Bob'][Math.floor(Math.random()*4)]),'ghost'));
+    const s=btn('Start',()=>room.act({k:'start'}));if(n<2)s.disabled=true;b.append(s)}
+  else $('wNote').textContent='You’re in! Waiting for the host to start…';
+  b.append(btn('Leave',leave,'ghost'))}
+for(const s of $('seg').children)s.addEventListener('click',()=>room.act({k:'target',t:+s.dataset.t}));
+
+/* =================== LOBBY =================== */
+$('nick').value=(()=>{try{return localStorage.getItem('gn-name')||''}catch(e){return''}})();
+const nick=()=>{const n=$('nick').value.trim().slice(0,16);try{localStorage.setItem('gn-name',n)}catch(e){}return n||'Player'};
+function needLib(){if(room.ready())return false;$('lobbyNote').textContent='Couldn’t load the connection library. Check your internet and reload.';return true}
+function reset(){shown=null;lastN=0;lastTurn='';holding=false;replay=null;waiting=false;lastRid=0;lastP=null;shownRound=0;clearBags();flashQ=[];camT='throw'}
+$('create').addEventListener('click',()=>{if(needLib())return;solo=practice=false;reset();newGame(21);room.host(nick())});
+$('solo').addEventListener('click',()=>{if(needLib())return;solo=true;practice=false;reset();newGame(21);room.host(nick());room.addBot('Sandbagger');room.act({k:'start'})});
+$('practice').addEventListener('click',()=>{if(needLib())return;solo=true;practice=true;reset();newGame(21);room.host(nick());room.act({k:'start'})});
+$('join').addEventListener('click',()=>{const c=$('code').value.trim().toUpperCase();
+  if(!/^[A-Z0-9]{4}$/.test(c)){$('lobbyNote').textContent='Enter the 4-letter code from the host’s screen.';return}
+  if(needLib())return;solo=practice=false;G=null;reset();room.join(c,nick());showWait(null)});
+$('code').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click()});
+function leave(){room.leave();G=null;clearTimeout(botT);reset();$('wait').hidden=true;$('hud').style.display='none';$('lobby').hidden=false;history.replaceState(null,'',location.pathname)}
+function share(){const url=room.link();if(navigator.share)navigator.share({title:'Backyard Toss',text:'Come toss bean bags with me on Backyard Toss! Code '+room.code,url}).catch(()=>{});else navigator.clipboard.writeText(url).catch(()=>{})}
+$('share').addEventListener('click',share);
+$('copy').addEventListener('click',()=>navigator.clipboard.writeText(room.link()).then(()=>{$('copy').textContent='Copied!';setTimeout(()=>$('copy').textContent='Copy link',1500)},()=>{}));
+const q=new URLSearchParams(location.search).get('g');
+if(q&&/^[A-Za-z0-9]{4}$/.test(q)){$('code').value=q.toUpperCase();$('lobbyNote').textContent='You’ve been invited! Type your name and tap Join.'}
+window.__toss={get room(){return room},get G(){return G},get busy(){return!!(replay||holding||waiting)},toss:(a,p)=>room.act({k:'toss',a,p})};
+</script>
+<script>SFX.button({left:'10px',bottom:'calc(env(safe-area-inset-bottom) + 14px)'})</script>
+</body>
+</html>

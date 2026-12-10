@@ -91,6 +91,8 @@ h2{font-size:clamp(28px,4vw,38px);line-height:1.1;margin:0 0 6px}
 .art.pp{background:#18232e}
 .art.sp{background:linear-gradient(180deg,#7cc8ff,#c9ecff 55%,#4c9a3c 55%)}
 .art.hm{background:#24392f;border-bottom:8px solid #8a5a34}
+.art.mc{background:radial-gradient(ellipse at 50% 40%,#f3d3a1,#c98b4f 80%)}
+.art.bt{background:linear-gradient(180deg,#f6c98d,#ffd7a8 50%,#5aa843 50%)}
 .new{font-size:13px;font-weight:700;background:var(--yel);color:#3a2a00;border-radius:999px;padding:2px 9px;margin-left:8px;vertical-align:3px}
 .gbody{padding:18px 20px 20px;display:flex;flex-direction:column;gap:8px;flex:1}
 .gbody h3{margin:0;font-size:24px;line-height:1.1}
@@ -104,6 +106,31 @@ h2{font-size:clamp(28px,4vw,38px);line-height:1.1;margin:0 0 6px}
     <h2>Games</h2>
     <p class="sec-sub">More games are on the way. Every game works the same way: start, share, play.</p>
     <div class="shelf">
+      <a class="game" href="mancala/">
+        <div class="art mc"><svg viewBox="0 0 220 170" aria-hidden="true">
+          <rect x="10" y="38" width="200" height="94" rx="40" fill="#8a5428"/><rect x="14" y="42" width="192" height="86" rx="36" fill="#a8683a"/>
+          <g fill="#5e3416"><rect x="22" y="52" width="26" height="66" rx="13"/><rect x="172" y="52" width="26" height="66" rx="13"/>
+            <circle cx="66" cy="66" r="11"/><circle cx="91" cy="66" r="11"/><circle cx="116" cy="66" r="11"/><circle cx="141" cy="66" r="11"/>
+            <circle cx="66" cy="104" r="11"/><circle cx="91" cy="104" r="11"/><circle cx="116" cy="104" r="11"/><circle cx="141" cy="104" r="11"/></g>
+          <g fill="#ffb13d"><circle cx="62" cy="102" r="4"/><circle cx="69" cy="107" r="4"/><circle cx="88" cy="101" r="4"/><circle cx="95" cy="106" r="4"/><circle cx="90" cy="109" r="4"/><circle cx="182" cy="76" r="4"/><circle cx="188" cy="86" r="4"/><circle cx="181" cy="95" r="4"/></g>
+          <g fill="#3fd0c9"><circle cx="113" cy="63" r="4"/><circle cx="120" cy="69" r="4"/><circle cx="138" cy="64" r="4"/><circle cx="32" cy="78" r="4"/><circle cx="38" cy="90" r="4"/></g>
+          <path d="M66 140 Q 104 156 141 140" fill="none" stroke="#5e3416" stroke-width="3" stroke-dasharray="4 5"/><path d="M141 140 l-9 -2 l4 8z" fill="#5e3416"/></svg></div>
+        <div class="gbody"><h3>Mancala<span class="new">New</span></h3><p>The old stone-counting game. Scoop up a cup and drop one stone in each cup around the board. Land in your store to go again, and capture across the board.</p>
+          <div class="tags"><span class="tag">2 players</span><span class="tag">Pass and play</span><span class="tag">Vs computer</span></div>
+          <span class="play">Play Mancala</span></div>
+      </a>
+      <a class="game" href="toss/">
+        <div class="art bt"><svg viewBox="0 0 220 170" aria-hidden="true">
+          <path d="M60 140 L84 62 L136 62 L160 140Z" fill="#d9a066"/><path d="M60 140 L84 62 M68 140 L90 62" stroke="#b83a26" stroke-width="7"/><path d="M160 140 L136 62 M152 140 L130 62" stroke="#b83a26" stroke-width="7"/>
+          <path d="M60 140 L160 140 L160 150 L60 150Z" fill="#7a4b28"/>
+          <ellipse cx="110" cy="80" rx="12" ry="7" fill="#1a0f08"/><ellipse cx="110" cy="80" rx="16" ry="10" fill="none" stroke="#b83a26" stroke-width="3"/>
+          <rect x="92" y="108" width="22" height="13" rx="5" fill="#2f7df6" transform="rotate(-12 103 114)"/><rect x="122" y="120" width="22" height="13" rx="5" fill="#e63946" transform="rotate(8 133 126)"/>
+          <rect x="150" y="22" width="24" height="14" rx="5" fill="#e63946" transform="rotate(-25 162 29)"/>
+          <path d="M150 40 Q 130 48 116 70" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="3 5"/></svg></div>
+        <div class="gbody"><h3>Backyard Toss<span class="new">New · 3D</span></h3><p>Toss bean bags at the board across the lawn. On the board is 1 point, through the hole is 3, and you can knock bags in. First to 21 wins.</p>
+          <div class="tags"><span class="tag">1–4 players</span><span class="tag">Swipe to toss</span><span class="tag">Vs computer</span></div>
+          <span class="play">Play Backyard Toss</span></div>
+      </a>
       <a class="game" href="golf/">
         <div class="art sp"><svg viewBox="0 0 220 170" aria-hidden="true">
           <g transform="translate(110 112) scale(1 .5)"><path d="M-70 60 L-38 -120 L38 -120 L70 60Z" fill="#22b14c" stroke="#fbfbf5" stroke-width="8"/>

@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mancala</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bree+Serif&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: grandma's coffee table on a rainy afternoon, warm and unhurried
+   IDEA: the carved wooden mancala board with a pouch of glass beads
+   PICTURE: a long wooden board with two rows of cups and a big store at each end, beads clinking from cup to cup
+   COLOUR and TYPE: walnut and honey wood, cream paper, glass beads in sea colours; amber for the bottom player, teal for the top; Bree Serif titles, Nunito body
+   LAYOUT: one column — players bar, status, the board, actions */
+:root{--paper:#f6eedf;--paper2:#efe3cc;--ink:#3b2616;--muted:#7a6250;--wood:#a8683a;--wood2:#7c4823;--wood3:#5c3218;--cup:#5a2f15;--line:rgba(59,38,22,.16);--amb:#e9a23b;--teal:#2a9d8f;--good:#2f8f4e}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;color:var(--ink);font:17px/1.45 Nunito,system-ui,sans-serif;background:radial-gradient(ellipse at 50% -10%,#fff8ea,transparent 60%),var(--paper);min-height:100vh;overflow-x:clip}
+button,input{font:inherit}
+.btn{min-height:48px;padding:0 20px;border-radius:14px;border:0;background:var(--wood2);color:#fff7ea;font-weight:800;font-size:17px;cursor:pointer;box-shadow:0 4px 0 var(--wood3)}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--wood3)}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:none;border:2px solid var(--line)}
+.btn:focus-visible,input:focus-visible,.pit:focus-visible{outline:3px solid var(--amb);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:760px;margin:0 auto;padding:clamp(14px,4vw,30px) 14px 40px}
+.back{display:inline-block;color:var(--muted);text-decoration:none;font-weight:700;margin-bottom:6px;padding:6px 0}
+h1{font:400 clamp(42px,11vw,60px)/1 "Bree Serif",serif;margin:0 0 6px;color:var(--wood2)}
+h1 span{color:var(--teal)}
+.sub{color:var(--muted);margin:0 0 18px;max-width:52ch}
+.card{background:#fffaf0;border:1px solid var(--line);border-radius:20px;padding:20px;max-width:480px;box-shadow:0 10px 30px -18px rgba(59,38,22,.5)}
+label{display:block;font-weight:800;margin:0 0 6px}
+input{width:100%;min-height:50px;padding:0 14px;border-radius:12px;border:2px solid var(--line);background:#fff;color:var(--ink);font-size:18px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>input{flex:1 1 140px}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);margin:16px 0;font-size:15px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.stack>*+*{margin-top:14px}.full{width:100%}
+.note{font-size:15px;color:var(--muted);margin:12px 0 0}
+.two{display:flex;gap:10px}.two>*{flex:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="../">← All games</a>
+  <h1>Man<span>cala</span></h1>
+  <p class="sub">Scoop up a cup of beads and drop them one at a time around the board. Fill your big store at the end. Most beads wins.</p>
+
+  <section id="lobby" class="card stack">
+    <div>
+      <label for="nick">Your name</label>
+      <input id="nick" maxlength="16" placeholder="e.g. Jack" autocomplete="off">
+    </div>
+    <button class="btn full" id="create">Start an online game</button>
+    <div class="or">or join your friend</div>
+    <div>
+      <label for="code">Game code</label>
+      <div class="row">
+        <input id="code" maxlength="4" placeholder="4 letters" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:4px">
+        <button class="btn" id="join">Join</button>
+      </div>
+    </div>
+    <div class="or">on this phone</div>
+    <div class="two"><button class="btn ghost" id="local">Pass and play</button><button class="btn ghost" id="solo">Vs computer</button></div>
+    <p class="note" id="lobbyNote">Start a game, then tap <b>Share link</b> and send it to your friend.</p>
+  </section>
+
+<style>
+#game{display:none}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;margin-bottom:10px}
+.pl{display:flex;align-items:center;gap:10px;border:2px solid var(--line);border-radius:14px;padding:6px 12px;background:#fffaf0;transition:border-color .2s,transform .2s}
+.pl.on{transform:translateY(-2px)}
+.pl.a.on{border-color:var(--amb)}.pl.b.on{border-color:var(--teal)}
+.pl.b{flex-direction:row-reverse;text-align:right}
+.pl .d{width:16px;height:16px;border-radius:50%;flex:none}
+.pl.a .d{background:var(--amb)}.pl.b .d{background:var(--teal)}
+.pl .n{font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.15}
+.pl .s{color:var(--muted);font-size:14px;line-height:1.1}
+.vs{color:var(--muted);font-weight:700}
+.status{min-height:28px;text-align:center;font-size:20px;font-weight:800;margin:6px 0 10px}
+
+.board{position:relative;display:grid;grid-template-columns:minmax(0,1.15fr) repeat(6,minmax(0,1fr)) minmax(0,1.15fr);grid-template-rows:auto auto;gap:clamp(4px,1.3vw,10px);
+  padding:clamp(10px,2.6vw,18px);border-radius:clamp(28px,8vw,60px);
+  background:radial-gradient(ellipse at 30% 20%,rgba(255,230,190,.35),transparent 55%),repeating-linear-gradient(92deg,rgba(0,0,0,.05) 0 3px,transparent 3px 11px),linear-gradient(180deg,var(--wood),var(--wood2));
+  box-shadow:0 16px 30px -14px rgba(59,38,22,.7),inset 0 2px 0 rgba(255,255,255,.25),inset 0 -4px 0 rgba(0,0,0,.2)}
+.pit,.store{position:relative;border-radius:50%;background:radial-gradient(ellipse at 50% 35%,#3e1f0c,var(--cup) 70%);box-shadow:inset 0 6px 10px rgba(0,0,0,.55),0 1px 0 rgba(255,255,255,.25);border:0;padding:0;color:#fff7ea}
+.pit{aspect-ratio:1;cursor:default;touch-action:manipulation}
+.store{grid-row:1/3;border-radius:999px;min-height:100%}
+.st-l{grid-column:1}.st-r{grid-column:8}
+.pit.can{cursor:pointer;box-shadow:inset 0 6px 10px rgba(0,0,0,.55),0 0 0 3px var(--ring)}
+.pit.can:hover{filter:brightness(1.15)}
+.pit.from{box-shadow:inset 0 6px 10px rgba(0,0,0,.55),0 0 0 3px #fff7ea}
+.pit.hit,.store.hit{filter:brightness(1.35)}
+.pit.cap{animation:cap .6s ease-out}
+@keyframes cap{50%{box-shadow:inset 0 6px 10px rgba(0,0,0,.55),0 0 0 5px #ff6b5b}}
+.beads{position:absolute;inset:12%;pointer-events:none}
+.bd{position:absolute;width:var(--s);height:var(--s);border-radius:50%;transform:translate(-50%,-50%);
+  background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.95),rgba(255,255,255,0) 28%),radial-gradient(circle at 60% 65%,var(--c),color-mix(in srgb,var(--c) 55%,#000));box-shadow:0 1px 2px rgba(0,0,0,.5)}
+.cnt{position:absolute;left:50%;transform:translateX(-50%);font-weight:800;font-size:clamp(12px,3vw,16px);color:var(--ink);background:rgba(255,250,240,.92);border-radius:999px;padding:0 7px;line-height:1.4;min-width:1.6em;text-align:center;pointer-events:none}
+.top .cnt{top:-4px;transform:translate(-50%,-45%)}
+.bot .cnt{bottom:-4px;transform:translate(-50%,45%)}
+.store .cnt{top:50%;transform:translate(-50%,-50%);font-size:clamp(15px,4vw,22px);background:rgba(255,250,240,.95)}
+.store .tag{position:absolute;left:50%;transform:translateX(-50%);font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;white-space:nowrap;padding:1px 6px;border-radius:999px;color:#fff}
+.st-l .tag{top:6px}.st-r .tag{bottom:6px}
+.tag.a{background:var(--amb)}.tag.b{background:var(--teal)}
+.side{display:flex;justify-content:space-between;color:var(--muted);font-size:14px;font-weight:700;margin:6px 4px 0}
+.hand{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(255,250,240,.95);color:var(--ink);border-radius:999px;padding:2px 12px;font-weight:800;font-size:15px;pointer-events:none;opacity:0;transition:opacity .15s}
+.hand.on{opacity:1}
+.how{margin:16px auto 0;max-width:560px;color:var(--muted);font-size:15px}
+.how summary{cursor:pointer;font-weight:800;color:var(--ink)}
+.how li{margin:4px 0}
+.acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:20px}
+.codebox{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:16px;color:var(--muted)}
+.codebox b{font-size:26px;letter-spacing:6px;color:var(--ink)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--good);margin-right:6px}
+.dot.off{background:#d0533f}
+.small{min-height:42px;padding:0 14px;font-size:15px}
+</style>
+
+  <section id="game">
+    <div class="bar">
+      <div class="pl a" id="pA"><span class="d"></span><div><div class="n" id="nA">Player 1</div><div class="s" id="sA">0 wins</div></div></div>
+      <div class="vs">vs</div>
+      <div class="pl b" id="pB"><span class="d"></span><div><div class="n" id="nB">Player 2</div><div class="s" id="sB">0 wins</div></div></div>
+    </div>
+    <p class="status" id="status" aria-live="polite">Loading…</p>
+    <div class="board" id="board" role="group" aria-label="Mancala board"></div>
+    <div class="side"><span id="sideTop"></span><span id="sideBot"></span></div>
+    <details class="how"><summary>How to play</summary><ul>
+      <li>Tap one of your cups. Its beads drop one at a time into the next cups, going counterclockwise, into your store too but never your friend’s store.</li>
+      <li>If your last bead lands in your own store, you go again.</li>
+      <li>If your last bead lands in an empty cup on your side, you capture it and every bead in the cup straight across.</li>
+      <li>When one side runs out of beads, the other player keeps what’s left on their side. Most beads in the store wins.</li>
+    </ul></details>
+    <div class="acts">
+      <button class="btn" id="again" hidden>Play again</button>
+      <button class="btn ghost" id="leave">Leave game</button>
+    </div>
+    <div class="codebox" id="codebox" hidden>
+      <span><span class="dot" id="conn"></span>Game code</span><b id="codeShow"></b>
+      <button class="btn small" id="share">Share link</button><button class="btn ghost small" id="copy">Copy link</button>
+    </div>
+  </section>
+</div>
+
+<script src="../shared/sfx.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script src="../shared/config.js"></script>
+<script src="../shared/net.js"></script>
+<script src="rules.js"></script>
+<script>
+{
+/* Moves are cup numbers 0–5, counted from the mover's own left. Game g: player A (the host, amber)
+   moves first when g is even, player B (teal) when g is odd. */
+const M=window.Mancala,$=id=>document.getElementById(id);
+const COLORS=['#4fb3d9','#e8574a','#5cc28a','#f2c14e','#9b7be0','#f28fb5','#3d8fd1','#ff9e57'];
+let mode=null,local={g:0,moves:[]},counted=new Set(),shownN=0,anim=null,botT=null;
+const wins=[0,0];
+const net=GameNet({prefix:'mancala-netspecs-',maxMoves:400,onChange:()=>render(),onReset:()=>{shownN=0;stopAnim()}});
+$('nick').value=GameUI.getName();
+const nick=()=>($('nick').value.trim().slice(0,16)||'Player');
+const st=()=>mode==='online'?net.state:local;
+const first=g=>g%2;
+const mySeat=()=>mode==='online'?(net.isHost?0:1):null;
+const bottom=()=>mode==='online'?mySeat():0;
+
+/* bead layout: same bead keeps its spot and colour, so cups look settled */
+const SPOTS=[];{for(let i=0;i<60;i++){const a=i*2.399,r=Math.sqrt(i+.5)/Math.sqrt(60.5);SPOTS.push([50+Math.cos(a)*r*42,50+Math.sin(a)*r*42])}}
+function beadsHTML(n,seed,big){
+  const s=big?Math.max(9,Math.min(20,26-n*.25)):Math.max(9,Math.min(22,30-n*1.1));
+  const SP=big?SPOTS.map(([x,y])=>[50+(x-50)*.55,50+(y-50)*1.25]):SPOTS;let h='';
+  for(let i=0;i<Math.min(n,60);i++){const c=COLORS[(i*7+seed*3)%COLORS.length];const [x,y]=SP[i];h+=`<span class="bd" style="left:${x}%;top:${y}%;--s:${s}px;--c:${c}"></span>`}
+  return h}
+
+/* build the board once; cups are placed by board index */
+const cells={};
+(function(){
+  const B=$('board');B.innerHTML='';
+  const mk=(cls,i,col,row)=>{const el=document.createElement(i===6||i===13?'div':'button');el.className=cls;el.dataset.i=i;el.style.gridColumn=col;if(row)el.style.gridRow=row;
+    el.innerHTML='<div class="beads"></div><span class="cnt"></span>'+(i===6||i===13?'<span class="tag"></span><span class="hand"></span>':'');B.append(el);cells[i]=el;return el};
+  // slots are assigned in layout(); create with placeholders
+  for(let i=0;i<14;i++)mk(i===6||i===13?'store':'pit',i,'1','1');
+})();
+function layout(){
+  const me=bottom(),them=1-me;
+  // bottom row: my cups 0..5 left to right; my store on the right; top row: their cups 5..0; their store left
+  for(let k=0;k<6;k++){
+    const mine=cells[M.pitIdx(me,k)];mine.style.gridColumn=String(2+k);mine.style.gridRow='2';mine.className='pit bot';
+    const theirs=cells[M.pitIdx(them,k)];theirs.style.gridColumn=String(7-k);theirs.style.gridRow='1';theirs.className='pit top';
+  }
+  const ms=cells[M.store(me)],ts=cells[M.store(them)];ms.className='store st-r';ms.style.gridColumn='8';ms.style.gridRow='1 / 3';
+  ts.className='store st-l';ts.style.gridColumn='1';ts.style.gridRow='1 / 3';
+  ms.querySelector('.tag').className='tag '+(me===0?'a':'b');ts.querySelector('.tag').className='tag '+(them===0?'a':'b');
+}
+
+function names(){
+  let A='Player 1',B='Player 2';
+  if(mode==='solo'){A=(net.myName||nick())+' (you)';B='Computer'}
+  if(mode==='online'){const me=(net.myName||'You')+' (you)',th=net.connected()?(net.oppName||'Friend'):'Waiting…';if(net.isHost){A=me;B=th}else{B=me;A=th}}
+  return[A,B];
+}
+function stopAnim(){if(anim){clearTimeout(anim.t);anim=null}}
+function paint(b,opts={}){
+  for(let i=0;i<14;i++){const el=cells[i],big=i===6||i===13;
+    el.querySelector('.beads').innerHTML=beadsHTML(b[i],i,big);el.querySelector('.cnt').textContent=b[i];
+    el.classList.toggle('hit',opts.at===i);el.classList.toggle('from',opts.from===i);
+    el.setAttribute('aria-label',(big?'Store':'Cup')+' with '+b[i]+' bead'+(b[i]===1?'':'s'))}
+  for(const s of [6,13]){const h=cells[s].querySelector('.hand');h.classList.remove('on')}
+  if(opts.cap){cells[opts.cap.at].classList.add('cap');cells[opts.cap.from].classList.add('cap');setTimeout(()=>{cells[opts.cap.at].classList.remove('cap');cells[opts.cap.from].classList.remove('cap')},700)}
+}
+function render(){
+  if(!mode)return;
+  layout();
+  const s=st(),r=M.replay(s.moves,first(s.g)),N=names(),nm=p=>N[p].replace(' (you)','');
+  const online=mode==='online',conn=!online||net.connected(),me=mySeat();
+  // scoring
+  const key=(online?net.code:mode)+':'+s.g;
+  if(r.over&&!counted.has(key)){counted.add(key);if(r.winner>=0)wins[r.winner]++}
+  $('nA').textContent=N[0];$('nB').textContent=N[1];
+  $('sA').textContent=wins[0]+(wins[0]===1?' win':' wins');$('sB').textContent=wins[1]+(wins[1]===1?' win':' wins');
+  for(const s2 of [6,13])cells[s2].querySelector('.tag').textContent=nm(s2===6?0:1).slice(0,10);
+  $('pA').classList.toggle('on',!r.over&&r.turn===0);$('pB').classList.toggle('on',!r.over&&r.turn===1);
+  const bm=bottom();$('sideBot').textContent=nm(bm)+'’s side ↓';$('sideTop').textContent='↑ '+nm(1-bm)+'’s side';
+  $('board').style.setProperty('--ring',r.turn===0?'var(--amb)':'var(--teal)');
+
+  // animate any new move
+  if(!anim&&r.last&&r.n===shownN+1){shownN=r.n;runAnim(r.last,()=>render());return}
+  if(!anim)shownN=r.n;
+  if(anim)return;
+  paint(r.b);
+
+  const myTurn=!r.over&&conn&&(online?r.turn===me:(mode==='solo'?r.turn===0:true));
+  for(let k=0;k<6;k++){const el=cells[M.pitIdx(r.turn,k)];el.classList.toggle('can',myTurn&&r.b[M.pitIdx(r.turn,k)]>0);el.disabled=!(myTurn&&r.b[M.pitIdx(r.turn,k)]>0)}
+  for(let k=0;k<6;k++){const el=cells[M.pitIdx(1-r.turn,k)];el.classList.remove('can');el.disabled=true}
+
+  let msg;
+  if(online&&!net.connected())msg=net.status||(net.isHost?'Share the link, then come back here and keep this screen open':'Connecting to your friend…');
+  else if(r.over){const a=r.b[6],b=r.b[13];
+    if(r.winner<0)msg='It’s a tie, '+a+' to '+b;
+    else if(online)msg=(r.winner===me?'You win ':nm(r.winner)+' wins ')+Math.max(a,b)+' to '+Math.min(a,b)+(r.winner===me?'! 🎉':'');
+    else if(mode==='solo')msg=r.winner===0?'You win '+a+' to '+b+'! 🎉':'The computer wins '+b+' to '+a;
+    else msg=nm(r.winner)+' wins '+Math.max(a,b)+' to '+Math.min(a,b)+'! 🎉'}
+  else{const again=r.last&&r.last.r.extra&&r.last.p===r.turn;
+    if(online)msg=r.turn===me?(again?'Last bead in your store, go again!':'Your turn, tap a cup on your side'):nm(r.turn)+(again?' gets another turn…':' is thinking…');
+    else if(mode==='solo')msg=r.turn===0?(again?'Last bead in your store, go again!':'Your turn, tap a cup on your side'):'Computer is thinking…';
+    else msg=nm(r.turn)+(again?', go again!':', your turn')}
+  $('status').textContent=msg;
+  $('again').hidden=!r.over||(online&&!net.connected());
+  if(online){$('codeShow').textContent=net.code;$('codebox').hidden=false;$('conn').classList.toggle('off',!net.connected())}
+  if(mode==='solo'&&!r.over&&r.turn===1&&!botT)botT=setTimeout(()=>{botT=null;const r2=M.replay(st().moves,first(st().g));if(mode!=='solo'||r2.over||r2.turn!==1)return;
+    const k=M.bestMove(r2.b,1,4);commit({g:st().g,moves:[...st().moves,k]})},650);
+}
+function runAnim(L,done){
+  const fr=L.r.frames;let i=0;const step=()=>{
+    const f=fr[i];
+    if(i===0)paint(f.b,{from:f.at});
+    else if(f.sweep){paint(f.b);SFX.play('whoosh')}
+    else if(f.capture){paint(f.b,{cap:f.capture});SFX.play('zap')}
+    else{paint(f.b,{at:f.at});SFX.play(f.at===6||f.at===13?'ding':'tick')}
+    const h=cells[M.store(L.p)].querySelector('.hand');
+    if(f.hand>0){h.textContent='✋ '+f.hand;h.classList.add('on')}
+    i++;
+    if(i<fr.length)anim={t:setTimeout(step,fr[i].capture||fr[i].sweep?420:190)};
+    else anim={t:setTimeout(()=>{anim=null;const r=M.replay(st().moves,first(st().g));if(r.over)SFX.play(resultSfx(r));done()},260)};
+  };
+  anim={t:0};step();
+}
+function resultSfx(r){if(r.winner<0)return'beep';if(mode==='online')return r.winner===mySeat()?'win':'lose';if(mode==='solo')return r.winner===0?'win':'lose';return'win'}
+function commit(ns){if(mode==='online')net.push(ns);else{local=ns;render()}}
+$('board').addEventListener('click',e=>{const el=e.target.closest('.pit');if(!el||el.disabled||anim)return;
+  const i=+el.dataset.i,s=st(),r=M.replay(s.moves,first(s.g));if(r.over)return;
+  const p=i<=5?0:1,k=p===0?i:i-7;if(p!==r.turn||!r.b[i])return;
+  if(mode==='online'&&(!net.connected()||mySeat()!==r.turn))return;
+  if(mode==='solo'&&r.turn!==0)return;
+  SFX.play('click');commit({g:s.g,moves:[...s.moves,k]})});
+$('again').addEventListener('click',()=>{SFX.play('click');shownN=0;commit({g:st().g+1,moves:[]})});
+
+function open(m){GameUI.saveName($('nick').value.trim());mode=m;counted=new Set();wins[0]=wins[1]=0;shownN=0;stopAnim();
+  $('lobby').style.display='none';$('game').style.display='block';$('codebox').hidden=true}
+function needLib(){if(net.ready())return false;$('lobbyNote').textContent='Couldn’t load the connection library. Check your internet and reload.';return true}
+$('create').addEventListener('click',()=>{if(needLib())return;open('online');net.host(nick())});
+$('join').addEventListener('click',()=>{const c=$('code').value.trim().toUpperCase();
+  if(!/^[A-Z0-9]{4}$/.test(c)){$('lobbyNote').textContent='Enter the 4-letter code from your friend’s screen.';$('code').focus();return}
+  if(needLib())return;open('online');net.join(c,nick())});
+$('code').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click()});
+$('local').addEventListener('click',()=>{open('local');local={g:0,moves:[]};render()});
+$('solo').addEventListener('click',()=>{open('solo');local={g:0,moves:[]};render()});
+$('leave').addEventListener('click',()=>{net.leave();mode=null;stopAnim();clearTimeout(botT);botT=null;$('game').style.display='none';$('lobby').style.display='block';$('codebox').hidden=true;history.replaceState(null,'',location.pathname)});
+$('copy').addEventListener('click',()=>{navigator.clipboard.writeText(net.link()).then(()=>{$('copy').textContent='Copied!';setTimeout(()=>$('copy').textContent='Copy link',1500)},()=>{$('copy').textContent=net.link()})});
+$('share').addEventListener('click',()=>GameUI.share(net,'Mancala'));
+if(!navigator.share)$('share').hidden=true;
+const inv=GameUI.inviteCode();
+if(inv){$('code').value=inv;$('lobbyNote').textContent='You’ve been invited! Type your name and tap Join.';$('nick').focus()}
+window.__man={get state(){return st()},get anim(){return anim},M};
+}
+</script>
+<script>SFX.button({right:'18px',bottom:'calc(env(safe-area-inset-bottom) + 18px)'})</script>
+</body>
+</html>
