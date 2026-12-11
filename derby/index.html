@@ -136,11 +136,12 @@ function drive(c,dt,steer,brake,go){
   else if(brake)c.v=Math.max(0,c.v-34*dt);
   else if(c.v<max)c.v+=15*dt*(1-c.v/max*.55);else c.v=Math.max(max,c.v-28*dt);
   // grippy tyres: a quicker turn, plus a gentle pull that lines the car up with the road
-  // (strong when you let go, light while you steer) and steers it back in near the edges
-  const grip=Math.max(.35,Math.min(1,c.v/10));c.h+=steer*2.6*grip*dt;
+  // (strong when you let go or steer into a bend, light when you steer away from the road) and steers it back in near the edges
+  const grip=Math.max(.35,Math.min(1,c.v/10));c.hold=steer&&steer===c.ls?(c.hold||0)+dt:0;c.ls=steer;   // a quick tap nudges; holding the button tightens the turn
+  c.h+=steer*(2.6+Math.min(.5,c.hold*3))*grip*dt;
   const j=(n.i+4+Math.round(c.v*.3))%N,edge=Math.abs(n.lat)>2.6?Math.sign(n.lat)*(Math.abs(n.lat)-2.6):0;
   let d=Math.atan2(TT[j][0],TT[j][1])+Math.max(-.5,Math.min(.5,edge*.22))-c.h;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;
-  if(Math.abs(d)<2)c.h+=d*Math.min(1,(steer?.7:1.4)*grip*dt);
+  if(Math.abs(d)<2)c.h+=d*Math.min(1,(steer?(steer*d>0?2.2:.7):1.4)*grip*dt);
   c.x+=Math.sin(c.h)*c.v*dt;c.z+=Math.cos(c.h)*c.v*dt;
   // the kerb works like a soft bumper, so a wide line slides back onto the road instead of off the desk
   {const m=nearest(c.x,c.z,n.i),lim=HALF+1.1;if(Math.abs(m.lat)>lim){const k=Math.abs(m.lat)-lim,sg=Math.sign(m.lat);c.x-=TN[m.i][0]*sg*k;c.z-=TN[m.i][1]*sg*k;c.v*=1-2.5*dt}}
