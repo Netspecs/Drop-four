@@ -62,18 +62,18 @@ export function makeScene(canvas, calm) {
   const table = mesh(new THREE.CircleGeometry(26, 48), new THREE.MeshStandardMaterial({ map: tableTx, roughness: .75 }), 0, -.3, 0, false); table.material.map.wrapS = table.material.map.wrapT = THREE.RepeatWrapping; table.material.map.repeat.set(9, 9); table.rotation.x = -Math.PI / 2; scene.add(table);
   const lights = new THREE.Group(); for (let i = 0; i < 34; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTx, color: ['#ffd27a', '#ffb0a0', '#a8ffe0', '#ffe9b0'][i % 4], transparent: true, opacity: .5, depthWrite: false, blending: THREE.AdditiveBlending })); const a = -Math.PI * (.05 + .9 * i / 33); s.position.set(Math.cos(a) * 24, 4 + 2.4 * Math.sin(i * .9) + rnd() * 1.5, Math.sin(a) * 24); s.scale.setScalar(1.1 + rnd()); lights.add(s); } scene.add(lights);
 
-  let L = null, base = null, track = [], posts = null, spots = [], bells = [], bowl = null, bowlPost = null, dirs = '', S = null, T = null, hSeen = 0, cols = [], opt = [], open = true, tint = '#ffd84a';
+  let blocks = [], sunk = 0, L = null, base = null, track = [], posts = null, spots = [], bells = [], bowl = null, bowlPost = null, dirs = '', S = null, T = null, hSeen = 0, cols = [], opt = [], open = true, tint = '#ffd84a';
   const pops = [], bits = [];
   const kill = g => { g.traverse(o => { if (o.geometry && ![boxG, cylG, ballGeo].includes(o.geometry)) o.geometry.dispose(); }); if (g.parent) g.parent.remove(g); };
 
   function setLevel(l) {
-    if (base) kill(base); for (const p of track) kill(p); track = []; dirs = ''; L = l; base = new THREE.Group(); scene.add(base); seed = 100 + l.n * 31; hSeen = l.top; bells = [];
+    if (base) kill(base); for (const p of track) kill(p); track = []; dirs = ''; L = l; base = new THREE.Group(); scene.add(base); seed = 100 + l.n * 31; hSeen = l.top; bells = []; blocks = [];
     const cx = (l.w - 1) / 2, cz = (l.d - 1) / 2;
     const top = tx(l.w * 128, l.d * 128, (x, W, H) => { x.fillStyle = '#f6deb3'; x.fillRect(0, 0, W, H); for (let i = 0; i < l.d * 16; i++) { x.strokeStyle = '#b98449'; x.globalAlpha = .05 + rnd() * .1; x.lineWidth = 1 + rnd() * 2; const y = rnd() * H; x.beginPath(); x.moveTo(0, y); x.bezierCurveTo(W / 3, y + 6, W / 1.5, y - 6, W, y); x.stroke(); } x.globalAlpha = 1;
       for (let z = 0; z < l.d; z++) for (let c = 0; c < l.w; c++) { if ((z + c) % 2) { x.fillStyle = 'rgba(190,130,70,.13)'; x.fillRect(c * 128, z * 128, 128, 128); } x.fillStyle = '#c99657'; x.beginPath(); x.arc(c * 128 + 64, z * 128 + 64, 9, 0, 7); x.fill(); x.fillStyle = '#9a6a35'; x.beginPath(); x.arc(c * 128 + 64, z * 128 + 62, 7, 0, 7); x.fill(); } });
     const side = std('#e0ae6c'), slab = new THREE.Mesh(new THREE.BoxGeometry(l.w + .1, .26, l.d + .1), [side, side, new THREE.MeshStandardMaterial({ map: top, roughness: .6 }), side, side, side]); slab.position.set(cx, -.13, cz); slab.castShadow = slab.receiveShadow = true; base.add(slab);
     for (let z = 0; z < l.d; z++) for (let x = 0; x < l.w; x++) { const k = at(l, x, z), far = Math.abs(x - l.sx) + z, tall = Y(Math.max(3, l.top - far)) + .3;
-      if (k === '#') { let y = 0, i = 0; const n = Math.max(1, Math.round(tall / .74)), sz = tall / n; while (i < n) { const b = mesh(boxG, blockMat((x * 3 + z * 5 + i * 2 + l.n) % 40), x, y + sz / 2, z); b.scale.set(.74, sz, .74); b.rotation.y = (rnd() - .5) * .28; base.add(b); y += sz; i++; } }
+      if (k === '#') { let y = 0, i = 0; const n = Math.max(1, Math.round(tall / .74)), sz = tall / n; while (i < n) { const b = mesh(boxG, blockMat((x * 3 + z * 5 + i * 2 + l.n) % 40), x, y + sz / 2, z); b.scale.set(.74, sz, .74); b.rotation.y = (rnd() - .5) * .28; b.userData = { y: b.position.y, sink: Math.max(0, tall - .5) }; blocks.push(b); base.add(b); y += sz; i++; } }
       if (k === '~') { const m = mesh(boxG, M.water, x, .012, z, false); m.scale.set(1, .03, 1); base.add(m); }
       if (k === '*') { const g = bellToy(); g.position.set(x, 1, z); const s = mesh(cylG, M.string, x, 0, z, false); s.scale.set(.012, 1, .012); base.add(g, s); bells.push({ g, s, x, z, c: z * l.w + x, ring: 0, got: false }); }
       if ('O@J'.includes(k)) base.add(marker(k, x, z)); }
@@ -103,10 +103,10 @@ export function makeScene(canvas, calm) {
     for (let i = keep; i < S.pieces.length; i++) { const p = S.pieces[i], o = V(p.x, Y(p.h), p.z), g = new THREE.Group(); const P = pieceLine(p); if (p.k === 'J') { g.add(trough(P.slice(0, 11), o, COLORS[own[i] % 8] || COLORS[0])); } else if (p.k === 'O') g.add(rails(P, o, COLORS[own[i] % 8] || COLORS[0])); else g.add(trough(P, o, COLORS[own[i] % 8] || COLORS[0]));
       if (p.k === '@') { const c = mesh(cylG, M.cream, 0, 0, 0); c.position.set(p.x, Y(p.h) / 2 + .12, p.z); c.scale.set(.05, Y(p.h) + .24, .05); g.add(c); const b = mesh(new THREE.SphereGeometry(.1, 14, 10), M.red, p.x, Y(p.h) + .3, p.z); g.add(b); }
       scene.add(g); track.push(g); if (!quiet && !calm) pops.push({ g, t: -(i - keep) * .05 }); }
-    // posts: under the middle, or beside the track where something else runs below
+    // posts under every piece, except where other track runs below: there its neighbours hold it up
     const m = new THREE.Matrix4(); let n = 0; const post = (x, z, y) => { m.makeScale(.05, y, .05).setPosition(x, y / 2, z); if (n < 90) posts.setMatrixAt(n++, m); };
-    S.pieces.forEach((p, i) => { if (p.k === '@') return; const under = S.pieces.some((q, j) => j !== i && q.x === p.x && q.z === p.z && q.h < p.h), y = Y(p.h - .5) - .07; const [sx, sz] = [-DZ[p.dir], DX[p.dir]];
-      if (p.k === 'O') { post(p.x, p.z, y); return; } if (!under) post(p.x + (p.out === p.dir ? 0 : (DX[p.out] - DX[p.dir]) * .14), p.z + (p.out === p.dir ? 0 : (DZ[p.out] - DZ[p.dir]) * .14), y); else { const a = p.out === p.dir ? [sx * .4, sz * .4] : [(DX[p.dir] - DX[p.out]) * .36, (DZ[p.dir] - DZ[p.out]) * .36]; post(p.x + a[0], p.z + a[1], y + .1); } });
+    S.pieces.forEach((p, i) => { if (p.k === '@') return; const under = S.pieces.some((q, j) => j !== i && q.x === p.x && q.z === p.z && q.h < p.h), y = Y(p.h - .5) - .07;
+      if (p.k === 'O') { post(p.x, p.z, y); return; } if (!under) post(p.x + (p.out === p.dir ? 0 : (DX[p.out] - DX[p.dir]) * .14), p.z + (p.out === p.dir ? 0 : (DZ[p.out] - DZ[p.dir]) * .14), y); });
     posts.count = n; posts.instanceMatrix.needsUpdate = true;
     const rung = new Set(S.pieces.map(p => p.z * L.w + p.x)); for (const b of bells) { const g = rung.has(b.c); if (g && !b.got) b.ring = 1; b.got = g; }
     toys = toys.filter(t => t.parent === base); for (const t of toys) t.visible = !rung.has(t.userData.c);
@@ -148,11 +148,17 @@ export function makeScene(canvas, calm) {
     const inB = q.f === 'b', lane = inB ? 0 : u, k = Math.abs(lane) / .25, lift = q.f === 'a' ? R : R + .13 * k * k * .8; m.position.set(...q.p).addScaledVector(side, lane).addScaledVector(up, lift);
     if (inB) m.position.y += .03; const ds = old.distanceTo(m.position); if (ds > 1e-5 && ds < .6) { qt.setFromAxisAngle(side.copy(up).cross(fwd).normalize(), ds / R); m.quaternion.premultiply(qt); } return q; }
 
+  /* the pile at the bottom of the bowl: the winner in the middle, the rest around it. k 0..1 slides a marble there */
+  const nest = V(0, 0, 0);
+  function settle(m, place, n, k) { const a = (place - 2) / Math.max(1, n - 1) * 6.283, r = place === 1 ? 0 : .25; nest.set(L.bx + Math.cos(a) * r, bowl.position.y + (place === 1 ? -.35 : -.275), L.bz + Math.sin(a) * r); m.position.lerp(nest, k * k * (3 - 2 * k)); }
+
   function burst(p, color, n, sp = 1) { if (calm) n = Math.min(n, 6); for (let i = 0; i < n; i++) { const s = new THREE.Mesh(boxG, new THREE.MeshBasicMaterial({ color: color || COLORS[(Math.random() * 8) | 0], transparent: true, side: THREE.DoubleSide })); s.scale.set(.07, .004, .05); s.position.copy(p); const a = Math.random() * 6.283, v = (.5 + Math.random()) * sp; s.userData = { v: V(Math.cos(a) * v, 1.8 * sp + Math.random() * 2 * sp, Math.sin(a) * v), r: V(Math.random() * 9, Math.random() * 9, Math.random() * 9), t: 0 }; scene.add(s); bits.push(s); } }
 
   function tick(dt, t) {
     if (!L) return; const hh = S ? S.h : L.top; hSeen += (hh - hSeen) * Math.min(1, dt * 9); const py = Y(hSeen), pulse = .5 + .5 * Math.sin(t * 5);
     bowl.position.y = py; bowlPost.position.y = (py - .5) / 2; bowlPost.scale.set(.07, Math.max(.05, py - .5), .07);
+    // while the camera rides along, the toy blocks slide down into the board so they never hide a marble
+    const low = chase && chase() ? 1 : 0; if (Math.abs(low - sunk) > .001) { sunk += (low - sunk) * Math.min(1, dt * 4); for (const b of blocks) { b.position.y = b.userData.y - b.userData.sink * sunk; b.visible = b.position.y > -.5; } }
     for (const b of bells) { const p = S.pieces.find(q => q.z * L.w + q.x === b.c), y = p ? Y(p.h) + .62 : py + .3; b.g.position.y += (y + Math.sin(t * 2 + b.x) * .025 - b.g.position.y) * Math.min(1, dt * 8); b.g.rotation.y += dt * 1.1; if (b.ring > 0) { b.ring = Math.max(0, b.ring - dt * .9); } b.g.rotation.z = Math.sin(t * 26) * .55 * b.ring; b.g.scale.setScalar(1.15 + b.ring * .5); b.s.visible = !p; const l = Math.max(.1, b.g.position.y - .12); b.s.scale.y = l; b.s.position.y = l / 2; }
     for (const g of toys) if (g.visible) { const u = g.userData; u.up.position.y = py + .22; u.up.rotation.y = u.k === 'J' ? 0 : t * .9; if (u.k === 'J') u.up.rotation.y = -Math.PI / 2; }
     for (const g of spots) if (g.visible) { const u = g.userData, k = calm ? 1 : 1 + pulse * .13; u.d.scale.setScalar(k); u.h.material.opacity = .45 + pulse * .5; u.f.material.opacity = .3 + pulse * .35; u.d.material.color.set(tint); }
@@ -164,5 +170,5 @@ export function makeScene(canvas, calm) {
   }
   addEventListener('resize', fit); fit();
   const ring = p => { const b = bells.find(q => q.x === p.x && q.z === p.z); if (b) b.ring = 1; };
-  return { ring, scene, camera, renderer, setLevel, setTrack, setOpen, tick, pick, cell, nearEnd, orbit, follow, put, burst, fit, frame, setPad(t, b) { if (pad.t !== t || pad.b !== b) { pad = { t, b }; frame(); } }, screen, get S() { return S; }, get T() { return T; }, get L() { return L; }, get opt() { return opt; }, get yaw() { return yaw; }, bowlAt: () => bowl.position };
+  return { ring, scene, camera, renderer, setLevel, setTrack, setOpen, tick, pick, cell, nearEnd, orbit, follow, put, settle, burst, fit, frame, setPad(t, b) { if (pad.t !== t || pad.b !== b) { pad = { t, b }; frame(); } }, screen, get S() { return S; }, get T() { return T; }, get L() { return L; }, get opt() { return opt; }, get yaw() { return yaw; }, bowlAt: () => bowl.position };
 }

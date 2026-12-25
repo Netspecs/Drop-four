@@ -22,7 +22,7 @@ export function step(S, dt) {
     for (const m of S.m) { const q = onLine(S.T, m.s, m.n); m.n = q.n; pull(q, m, d, m.k);
       if (!m.place) m.v += (1.25 * Math.min(1, (lead - m.s) / .8) + 1.3 * Math.sin(S.t * 1.9 + m.wob) + .9 * Math.sin(S.t * .8 + m.wob * 3)) * d;      // whoever is behind rolls a touch freer
       m.w += (-55 * m.u - 5 * m.w + .8 * m.v * m.v * Math.max(-3, Math.min(3, q.bend))) * d; m.u += m.w * d; if (Math.abs(m.u) > LANE) { m.u = Math.sign(m.u) * LANE; m.w *= -.3; }
-      const rest = S.T.len - .05 - (m.place ? (m.place - 1) * .24 : 0); m.s = Math.min(rest, m.s + m.v * d); if (m.place && m.s >= rest) m.v = 0;
+      const rest = S.T.len - .05; m.s = Math.min(rest, m.s + m.v * d); if (m.place && m.s >= rest) m.v = 0;
       if (!m.place && m.s >= S.T.finish) { m.place = ++S.done; ev.push({ e: 'in', id: m.id, n: m.place }); } }
     for (let i = 0; i < S.m.length; i++) for (let j = i + 1; j < S.m.length; j++) { let a = S.m[i], b = S.m[j]; if (a.place || b.place) continue; if (a.s < b.s) [a, b] = [b, a];
       const ds = a.s - b.s, du = a.u - b.u; if (ds * ds + du * du >= 2.3 * R * R) continue;

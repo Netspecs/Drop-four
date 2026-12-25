@@ -258,7 +258,7 @@ function rollRace(dt){const v=room.view,T=toy.T;if(!v||!T||!balls.size||!T.done)
   if(room.isHost&&race){raceT=race.t;for(const m of race.m){const b=balls.get(m.id);if(b){b.s=b.ts=m.s;b.u=b.tu=m.u;b.v=m.v;b.push=m.push;b.place=m.place}}}
   for(const [id,b] of balls){
     if(!(room.isHost&&race)){b.ts=Math.min(T.len,b.ts+(raceT>=0?b.v*dt:0));if(Math.abs(b.ts-b.s)>1.5)b.s=b.ts;else b.s+=(b.ts-b.s)*Math.min(1,dt*12);b.u+=(b.tu-b.u)*Math.min(1,dt*12)}
-    let s=b.s;if(b.place)s=Math.min(s,T.len-.05-(b.place-1)*.24);const q=toy.put(b.m,s,b.u,b.n);b.n=q.n;if(!lead||b.s>lead.s)lead=b;b.q=q}
+    if(v.phase==='over'){b.fin=Math.max(b.fin||0,b.s)+1.6*dt;b.place=b.place||v.res.indexOf(id)+1}const q=toy.put(b.m,Math.min(T.len-.05,Math.max(b.s,b.fin||0)),b.u,b.n);b.n=q.n;if(b.place){b.nest=Math.min(1,(b.nest||0)+dt*(v.phase==='over'?1.1:.5));toy.settle(b.m,b.place,balls.size,b.nest)}if(!lead||b.s>lead.s)lead=b;b.q=q}
   const me=balls.get(v.me)||lead;leadI=lead;if(!me||v.phase!=='race')return 0;
   // your marble plays the tune, one note for every stretch of track
   if(raceT>=0&&!me.place){const k=Math.floor((me.s-T.gate+.4)/.92);if(me.s>T.gate-.4&&k>=me.note){const t=Snd.tuneFor(v.lv)[1];Snd.play('bar',t[k%t.length]);me.note=k+1}loud=me.v/3}
