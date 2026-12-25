@@ -4,7 +4,9 @@
    Sits on shared/link.js, which finds the other phones and keeps the line alive.
 
    Host side:   GameRoom({ prefix, maxPlayers, onChange, onAction(pid, a), onPlayers(), viewFor(pid), onEmit(d),
-                           canJoin(), save() -> plain JSON, load(saved) })
+                           canJoin(), playing(), save() -> plain JSON, load(saved) })
+                canJoin says whether a new friend may sit down now. A game that takes people in mid-game (toss)
+                returns true and also gives playing(), so someone who leaves keeps their place in the turn order.
                 room.emit(d) sends a one-off message to every phone (and to the host's own onEmit)
    Everyone:    room.host(name) / room.join(code, name) / room.act(action) / room.leave()
                 room.host(name, { local: true }) plays on this phone only (practice, vs computer)
@@ -39,7 +41,7 @@ window.GameRoom = function (opts) {
   r.here = () => r.players.filter(p => p.connected || p.bot).length;
 
   /* ---------- host ---------- */
-  function listPlayers() { r.players = [...table.values()].map(p => ({ id: p.id, name: p.name, connected: p.connected, bot: !!p.bot, host: p.id === GN.id })); }
+  function listPlayers() { r.players = [...table.values()].map(p => ({ id: p.id, name: p.name, connected: p.connected, bot: !!p.bot, left: !!p.left, host: p.id === GN.id })); }
   function listWaiting() { r.waiting = [...waiters.values()].map(w => w.name); fire(); }
   function changed() { listPlayers(); if (opts.onPlayers) opts.onPlayers(); r.broadcast(); }
   r.broadcast = () => {
@@ -93,7 +95,7 @@ window.GameRoom = function (opts) {
       const id = clean(d.id, 20), name = clean(d.name, 16) || 'Player';
       if (!id || id === GN.id) return;
       const known = table.get(id);
-      if (known) { const old = known.conn; known.conn = c; known.connected = true; known.name = name; if (old && old !== c) { L.send(old, { t: 'moved' }); setTimeout(() => L.drop(old), 300); } }
+      if (known) { const old = known.conn; known.conn = c; known.connected = true; known.left = false; known.name = name; if (old && old !== c) { L.send(old, { t: 'moved' }); setTimeout(() => L.drop(old), 300); } }
       else {
         const started = opts.canJoin && !opts.canJoin();
         if (started || table.size >= MAX) {
@@ -108,8 +110,8 @@ window.GameRoom = function (opts) {
     if (d.t === 'leave') {
       for (const [id, w] of waiters) if (w.conn === c) { waiters.delete(id); listWaiting(); }
       for (const p of table.values()) if (p.conn === c) {
-        p.conn = null; p.connected = false;
-        if (!opts.canJoin || opts.canJoin() || MAX === 2) table.delete(p.id);      // mid-game in a bigger group they keep their seat, shown as away
+        p.conn = null; p.connected = false; p.left = true;
+        if (opts.playing ? !opts.playing() : !opts.canJoin || opts.canJoin() || MAX === 2) table.delete(p.id);      // mid-game in a bigger group they keep their seat, shown as away
         if (MAX === 2) admit();
         changed();
       }

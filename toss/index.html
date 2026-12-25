@@ -68,7 +68,7 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1.5px 
       <div class="row"><input id="code" maxlength="4" placeholder="4 letters" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:4px"><button class="btn" id="join">Join</button></div></div>
     <div class="or">on this phone</div>
     <div class="row"><button class="btn ghost" style="flex:1" id="practice">Practice</button><button class="btn ghost" style="flex:1" id="solo">Vs computer</button></div>
-    <p class="note" id="lobbyNote">Start a game, share the link, then tap Start when everyone’s in. 2 to 4 players.</p>
+    <p class="note" id="lobbyNote">Start a game, share the link, then start right away. Friends can join while you play. 2 to 4 players.</p>
   </div>
 </div>
 <div class="overlay" id="wait" hidden>
@@ -134,7 +134,17 @@ const COLORS=['#e63946','#2f7df6','#ffbe0b','#8e44ad'],BAGS=4;
 let G=null,practice=false,solo=false;
 function newGame(t){G={phase:'lobby',target:t||21,players:[],order:[],round:0,k:0,bags:[],totals:{},last:null,n:0}}
 const ownerOf=bid=>G.players[+bid.split('-')[0]];
-function startRound(){G.round++;G.k=0;G.bags=[]}
+function startRound(){G.round++;G.k=0;G.bags=[];
+  if(G.round>1&&!practice)for(const id of newcomers())if(G.players.length<4){G.totals[id]=Math.min(...G.players.filter(inNow).map(x=>G.totals[x]));G.players.push(id);G.order.push(id)}}
+/* The host can start alone and warm up. The first friend to arrive starts a fresh game with them;
+   anyone after that comes in at the next round, level with the lowest score. */
+const inNow=id=>{const p=room.players.find(x=>x.id===id);return!!p&&(p.connected||p.bot)};
+const alone=()=>!practice&&!!G&&G.phase==='play'&&!G.players.some(id=>id!==room.me&&room.players.some(x=>x.id===id&&!x.left));   // a dropped line isn't leaving
+function newcomers(){return room.players.filter(p=>p.connected&&!p.bot&&!G.players.includes(p.id)).map(p=>p.id)}
+function onPlayers(){if(!G||practice||G.phase!=='play')return;
+  if(alone()&&newcomers().length){begin();G.last={n:++G.n,fresh:true};return}
+  skipGone();setTimeout(botTick,0)}
+function skipGone(){let k=0;while(G&&G.phase==='play'&&k++<20){const p=room.players.find(x=>x.id===curOf());if(p&&!p.left)return;G.last={n:++G.n,by:curOf(),skipped:true};step()}}
 function begin(){const ids=room.players.filter(p=>p.connected||p.bot).map(p=>p.id);G.players=ids;G.order=ids.slice();
   G.totals=Object.fromEntries(ids.map(id=>[id,0]));G.phase='play';G.last=null;G.round=0;startRound()}
 const curOf=()=>G.order[G.k%G.order.length];
@@ -143,7 +153,7 @@ function roundPts(){return Object.fromEntries(G.players.map(id=>[id,pointsFor(G.
 function onAction(pid,a){
   if(!G||!a)return;
   if(a.k==='target'&&pid===room.me&&G.phase==='lobby'){G.target=a.t===11?11:21;room.broadcast();return}
-  if(a.k==='start'&&pid===room.me&&G.phase==='lobby'){if(room.players.filter(p=>p.connected||p.bot).length<(practice?1:2))return;begin();room.broadcast();botTick();return}
+  if(a.k==='start'&&pid===room.me&&G.phase==='lobby'){begin();room.broadcast();botTick();return}
   if(a.k==='again'&&pid===room.me&&G.phase==='over'){begin();room.broadcast();botTick();return}
   if(a.k==='skip'&&pid===room.me&&G.phase==='play'){const p=room.players.find(x=>x.id===curOf());if(p&&!p.connected&&!p.bot){G.last={n:++G.n,by:p.id,skipped:true};advance()}return}
   if(a.k==='toss'&&G.phase==='play'&&pid===curOf()){
@@ -156,16 +166,16 @@ function onAction(pid,a){
     G.last={n:G.n,by:pid,result:res.result,knocked};
     advance()}
 }
-function advance(){
+function advance(){step();skipGone();room.broadcast();botTick()}
+function step(){
   G.k++;
   if(G.k>=BAGS*G.order.length){
     const pts=roundPts();for(const id of G.players)G.totals[id]+=pts[id];
     G.last.roundDone={round:G.round,pts,bags:G.bags.slice()};
     const best=Math.max(...G.players.map(id=>G.totals[id])),leaders=G.players.filter(id=>G.totals[id]===best);
-    if(best>=G.target&&(leaders.length===1||practice)){G.phase='over'}
+    if(best>=G.target&&!alone()&&(leaders.length===1||practice)){G.phase='over'}
     else{const top=Math.max(...G.players.map(id=>pts[id]));const w=G.order.find(id=>pts[id]===top);   // the round's top scorer throws first next round
-      G.order=[w,...G.order.filter(x=>x!==w)];startRound()}}
-  room.broadcast();botTick()}
+      G.order=[w,...G.order.filter(x=>x!==w)];startRound()}}}
 function viewFor(pid){if(!G)return null;
   const P=Object.fromEntries(room.players.map(p=>[p.id,p]));
   const ids=G.phase==='lobby'?room.players.map(p=>p.id):G.players;
@@ -173,7 +183,7 @@ function viewFor(pid){if(!G)return null;
   const players=ids.map((id,i)=>({id,name:P[id]?P[id].name:'Player',bot:!!(P[id]&&P[id].bot),connected:P[id]?P[id].connected:false,color:COLORS[i%4],
     total:G.totals[id]||0,round:pts[id]||0,left:G.phase==='play'?BAGS-Math.ceil(Math.max(0,G.k-G.order.indexOf(id))/n):0}));
   let winners=[];if(G.phase==='over'){const best=Math.max(...players.map(p=>p.total));winners=players.filter(p=>p.total===best).map(p=>p.id)}
-  return{phase:G.phase,target:G.target,me:pid,host:room.me,round:G.round,cur:G.phase==='play'?curOf():null,bags:G.bags,players,last:G.last,winners,practice}}
+  return{phase:G.phase,target:G.target,me:pid,host:room.me,round:G.round,cur:G.phase==='play'?curOf():null,bags:G.bags,players,last:G.last,winners,practice,warm:alone(),joining:G.phase==='play'?newcomers():[]}}
 let botT=null,busyUntil=0;
 function botTick(){clearTimeout(botT);if(!G||G.phase!=='play')return;const id=curOf(),p=room.players.find(x=>x.id===id);if(!p||!p.bot)return;
   const wait=Math.max(1300,busyUntil-performance.now()+(G.last&&G.last.roundDone?3000:1200));
@@ -182,7 +192,7 @@ function botTick(){clearTimeout(botT);if(!G||G.phase!=='play')return;const id=cu
 
 /* =================== ROOM =================== */
 const room=GameRoom({prefix:'toss-netspecs-',maxPlayers:4,onChange:()=>ui(),onAction,save:()=>G,load:g=>{G=g;setTimeout(botTick,1500)},viewFor,
-  canJoin:()=>!G||G.phase==='lobby',onEmit:d=>{if(d&&d.k==='toss')startReplay(d)}});
+  onPlayers:()=>onPlayers(),canJoin:()=>!G||G.phase!=='over',playing:()=>!!G&&G.phase!=='lobby',onEmit:d=>{if(d&&d.k==='toss')startReplay(d)}});
 
 /* =================== 3D YARD =================== */
 const canvas=$('yard');
@@ -332,7 +342,8 @@ function ui(){
   const prev=shown;shown=v;camT='throw';
   let rd=null;
   if(v.last&&v.last.n>lastN){const L=v.last;
-    if(prev&&!L.skipped){const who=L.by===v.me?'You':nameOf(L.by);
+    if(prev&&L.fresh){clearBags();flash('Game on!','Everyone starts from zero','#3d8b37')}
+    else if(prev&&!L.skipped){const who=L.by===v.me?'You':nameOf(L.by);
       if(L.result==='hole')flash('In the hole!',who+' · 3 points','#3d8b37');
       else if(L.result==='board')flash('On the board',who+' · 1 point','#c8452f');
       else flash('In the grass',who,'#6b5a48');
@@ -359,13 +370,13 @@ function renderHud(v,pausing){
     if(room.isHost)acts.append(btn('Play again',()=>room.act({k:'again'})));acts.append(btn('Leave',leave,'ghost'))}
   else{const curP=v.players.find(p=>p.id===v.cur),mine=v.cur===v.me;
     main=mine?'Your toss':(curP?curP.name:'…')+(curP&&!curP.connected&&!curP.bot?' is away':' is up');
-    sub='Round '+v.round+' · first to '+v.target+(curP?' · bag '+(BAGS-curP.left+1)+' of '+BAGS:'');
+    sub=v.warm?'Warm-up. The game starts fresh when a friend joins':v.joining&&v.joining.includes(v.me)?'You’re in from the next round':'Round '+v.round+' · first to '+v.target+(curP?' · bag '+(BAGS-curP.left+1)+' of '+BAGS:'')+(v.joining&&v.joining.length?' · '+v.joining.length+' joining next round':'');
     if(curP){const h=$('hand');h.innerHTML='';for(let k=0;k<BAGS;k++){const i=document.createElement('i');i.style.background=curP.color;if(k>=curP.left)i.className='used';h.append(i)}h.hidden=false}
     if(mine){$('hint').hidden=false;$('hint').textContent='Swipe up to toss. Longer swipe, longer toss';
       const mb=$('meterLast');if(lastP!==null){mb.style.display='block';mb.style.left=(lastP*100)+'%'}else mb.style.display='none';
       const key=v.round+':'+curP.left;if(lastTurn!==key&&v.players.length>1)SFX.play('go');lastTurn=key}
     if(room.isHost&&curP&&!curP.connected&&!curP.bot)acts.append(btn('Skip '+curP.name,()=>room.act({k:'skip'}),'ghost'));
-    acts.append(btn('Menu',openMenu,'ghost'))}
+    if(v.warm&&!solo)acts.append(btn('Invite someone',share));acts.append(btn('Menu',openMenu,'ghost'))}
   st.append(main);if(sub){const s=document.createElement('small');s.textContent=sub;st.append(s)}
 }
 function openMenu(){const acts=$('acts');acts.innerHTML='';if(!solo)acts.append(btn('Share link',share,'ghost'));acts.append(btn('Leave',leave,'ghost'),btn('Close',()=>ui(),'ghost'))}
@@ -379,9 +390,9 @@ function showWait(v){
   for(const s of $('seg').children){s.setAttribute('aria-pressed',v?String(+s.dataset.t===v.target):'false');s.disabled=!room.isHost}
   const b=$('wBtns');b.innerHTML='';const n=v?room.here():0;
   if(!v)$('wNote').textContent=room.status||'Connecting…';
-  else if(room.isHost){$('wNote').textContent=room.status||(n<2?'Waiting for players — share the link, or add a computer.':n+' players ready.');
+  else if(room.isHost){$('wNote').textContent=room.status||(n<2?'Start now and warm up. Friends jump in when they open the link.':n+' players ready. More can join after you start.');
     if(v.players.length<4)b.append(btn('Add computer',()=>room.addBot(['Sandbagger','Lucky Lou','Hole Hunter','Backyard Bob'][Math.floor(Math.random()*4)]),'ghost'));
-    const s=btn('Start',()=>room.act({k:'start'}));if(n<2)s.disabled=true;b.append(s)}
+    b.append(btn(n<2?'Start now':'Start',()=>room.act({k:'start'})))}
   else $('wNote').textContent='You’re in! Waiting for the host to start…';
   b.append(btn('Leave',leave,'ghost'))}
 for(const s of $('seg').children)s.addEventListener('click',()=>room.act({k:'target',t:+s.dataset.t}));
