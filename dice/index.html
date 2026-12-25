@@ -49,6 +49,7 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:2px so
 .names{display:grid;gap:8px}
 
 #game{position:fixed;inset:0;display:none;flex-direction:column;padding:calc(env(safe-area-inset-top) + 8px) 8px 0;max-width:860px;margin:0 auto}
+#game.on{display:flex}
 #bar{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 48px 8px 4px}
 #status{flex:1;color:#fff6df;font-weight:800;font-size:17px;line-height:1.15}
 #status small{display:block;font-weight:700;font-size:13px;color:#e6cfa7}
@@ -93,6 +94,7 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:2px so
 #flash{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%) scale(.7);z-index:6;pointer-events:none;opacity:0;transition:opacity .25s,transform .3s cubic-bezier(.3,1.6,.6,1);font:400 clamp(34px,10vw,60px)/1.05 "Alfa Slab One",Georgia,serif;text-align:center;color:var(--gold);background:rgba(58,30,12,.94);border:3px solid var(--gold);border-radius:22px;padding:12px 24px 14px;width:max-content;max-width:94vw}
 #flash.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
 #flash small{display:block;font:800 .38em Nunito,sans-serif;color:#fff6df;margin-top:6px}
+@media (orientation:landscape) and (max-height:559px){#game.on{display:grid;grid-template:"b t" auto "p t" minmax(0,1fr)/minmax(0,1fr) 320px;column-gap:10px;max-width:none}#bar{grid-area:b;padding-right:4px}#padw{grid-area:p}#tray{grid-area:t;margin:-8px -8px 0 0;padding-top:58px;border-top:0;border-left:7px solid #8a5630}}
 @media (max-height:700px){#pad th,#pad td{height:26px}#pad td button{min-height:26px}#dice{padding-top:9px;min-height:76px}}
 </style>
 </head>
@@ -233,7 +235,7 @@ function ui(){
   const v=room.view;
   if(!v){if(room.active||!$('wait').hidden)showWait(null);return}
   if(v.phase==='lobby'){showWait(v);return}
-  $('wait').hidden=true;$('lobby').hidden=true;$('setup').hidden=true;$('game').style.display='flex';
+  $('wait').hidden=true;$('lobby').hidden=true;$('setup').hidden=true;$('game').classList.add('on');
   if(v.last&&v.last.n>lastN){const L=v.last;lastN=L.n;if(shown){
     if(L.k==='fresh')flash('Game on!','Everyone starts with a clean sheet');
     if(L.k==='in'&&L.id!==v.self)flash(nm(v,L.id)+' is in!');
@@ -287,7 +289,7 @@ $('inv').addEventListener('click',()=>GN.invite());
 $('mBtn').addEventListener('click',()=>{const m=$('menu');if(!m.hidden){m.hidden=true;return}m.innerHTML='';if(!solo)m.append(btn('Invite',()=>{m.hidden=true;GN.invite()},'ghost'));
   m.append(btn('How to play',()=>{m.hidden=true;$('how').hidden=false},'ghost'),btn('Leave',leave,'ghost'));m.hidden=false});
 function showWait(v){
-  $('lobby').hidden=true;$('game').style.display='none';$('wait').hidden=false;$('wCode').textContent=room.code;
+  $('lobby').hidden=true;$('game').classList.remove('on');$('wait').hidden=false;$('wCode').textContent=room.code;
   const l=$('plist');l.innerHTML='';
   (v?v.players:[]).forEach(p=>{const li=document.createElement('li'),d=document.createElement('span'),n=document.createElement('span'),t=document.createElement('span');d.className='dot';d.style.background=p.color;n.className='nm';n.textContent=p.name+(p.id===v.me?' (you)':'');t.className='tag';t.textContent=p.bot?'Computer':p.id===v.host?'Host':p.connected?'Ready':'Reconnecting…';li.append(d,n,t);
     if(room.isHost&&p.id!==room.me){const x=document.createElement('button');x.textContent='Remove';x.addEventListener('click',()=>room.removePlayer(p.id));li.append(x)}l.append(li)});
@@ -319,7 +321,7 @@ $('join').addEventListener('click',()=>{const c=$('code').value.trim().toUpperCa
   if(!/^[A-Z0-9]{4}$/.test(c)){$('lobbyNote').textContent='Enter the 4-letter code from the host’s screen.';return}
   if(needLib())return;solo=false;G=null;reset();room.join(c,nick());showWait(null)});
 $('code').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click()});
-function leave(){room.leave();G=null;solo=false;clearTimeout(botT);reset();$('wait').hidden=true;$('game').style.display='none';$('lobby').hidden=false;history.replaceState(null,'',location.pathname)}
+function leave(){room.leave();G=null;solo=false;clearTimeout(botT);reset();$('wait').hidden=true;$('game').classList.remove('on');$('lobby').hidden=false;history.replaceState(null,'',location.pathname)}
 const q=new URLSearchParams(location.search).get('g');
 if(q&&/^[A-Za-z0-9]{4}$/.test(q)){$('code').value=q.toUpperCase();$('lobbyNote').textContent='You’ve been invited! Type your name and tap Join.'}
 window.__dice={get G(){return G},get rolling(){return rolling}};
