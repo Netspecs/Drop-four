@@ -25,6 +25,7 @@
 .gn-b:active{transform:translateY(2px);box-shadow:0 1px 0 #173da6}
 .gn-b:focus-visible,.gn-card input:focus-visible{outline:3px solid #ffc93c;outline-offset:2px}
 .gn-b.gn-big{width:100%;min-height:54px;font-size:19px}
+.gn-b.gn-go{background:#1f8a4c;box-shadow:0 3px 0 #14663a}
 .gn-b.gn-lite{background:#e8eefb;color:#1a3f9e;box-shadow:none}
 .gn-b.gn-text{background:none;color:#4d5d75;box-shadow:none;text-decoration:underline;font-weight:600}
 .gn-box{background:#fff;color:#142033;border-radius:18px;padding:14px;text-align:center;font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;box-shadow:0 8px 24px -16px rgba(0,0,0,.6);margin-bottom:14px}
@@ -77,8 +78,9 @@
   const qr = el('div'), qrPic = el('div', 'gn-qr'), qrTip = el('p', 'gn-small', 'In the same room? They point their phone’s camera at this. No text needed.');
   qr.append(qrPic, qrTip);
   const codeLine = el('p', 'gn-small'), queue = el('p', 'gn-small');
-  const how = el('div', 'gn-how'), howQ = el('div', '', 'How many are playing?'), pick = el('div', 'gn-pick'), countP = el('p', 'gn-count'), bHold = btn('Wait, not yet', 'gn-lite', () => setWant(0));
-  howQ.style.fontWeight = '700'; how.append(howQ, pick, countP, bHold);
+  const how = el('div', 'gn-how'), howQ = el('div', '', 'How many are playing?'), pick = el('div', 'gn-pick'), countP = el('p', 'gn-count'), bHold = btn('Wait, not yet', 'gn-lite', () => { if (G.anytime) { held = true; count = -1; tell(); paint(); } else setWant(0); });
+  const bStart = btn('Start now', 'gn-big gn-go', () => G.act({ k: 'start' })); let held = false;
+  howQ.style.fontWeight = '700'; how.append(howQ, pick, bStart, countP, bHold);
   box.append(bInvite, two, qr, codeLine, queue, how);
   const showQr = () => qrOn === null ? !!G && G.isHost && humans() < 2 : qrOn;
   function setWant(n) { want = n; count = -1; try { localStorage.setItem('gn-want', String(n)); } catch (e) {} tell(); paint(); }
@@ -94,13 +96,14 @@
     queue.hidden = !(G.waiting && G.waiting.length); queue.textContent = queue.hidden ? '' : list(G.waiting) + (G.waiting.length > 1 ? ' are' : ' is') + ' waiting for the next game.';
     how.hidden = !many || !inLobby(); if (how.hidden) return;
     const m = host ? { want, count } : (G.meta || { want: 0, count: -1 });
-    howQ.hidden = pick.hidden = !host; bHold.hidden = !host || m.count < 0;
+    howQ.hidden = pick.hidden = !host || G.anytime; bStart.hidden = !host || !G.anytime; bHold.hidden = !host || m.count < 0;
     if (host) {
       if (pick.children.length !== G.max) { pick.replaceChildren(); for (const n of [...Array(G.max - 1).keys()].map(i => i + 2).concat(0)) { const b = el('button', '', n ? String(n) : 'Not sure'); b.type = 'button'; b.dataset.n = n; b.style.flex = n ? '1' : '2'; b.addEventListener('click', () => setWant(n)); pick.append(b); } }
       for (const b of pick.children) b.setAttribute('aria-pressed', String(+b.dataset.n === want));
     }
     const here = humans();
-    countP.textContent = m.count >= 0 ? 'Everyone’s here! Starting in ' + Math.max(1, m.count) + '…'
+    countP.textContent = G.anytime && m.count < 0 ? (host ? 'Friends jump in when they open the link.' : 'You’re in! ' + here + ' here so far.')
+      : m.count >= 0 ? (G.anytime ? 'Starting in ' + Math.max(1, m.count) + '…' : 'Everyone’s here! Starting in ' + Math.max(1, m.count) + '…')
       : m.want ? here + ' of ' + m.want + ' here. ' + (here < m.want ? 'It starts by itself when everyone’s in.' : '')
       : host ? 'Tap Start when everyone’s in.' : here + ' here so far. The host starts the game.';
   }
@@ -155,10 +158,11 @@
   }
 
   /* ---------- starting by itself ---------- */
-  function tell() { if (G && G.isHost && G.isRoom && !G.local) { const m = { want, count }; if (JSON.stringify(m) !== JSON.stringify(G.meta || null)) { G.meta = m; if (G.active) G.broadcast(); } } }
+  function tell() { if (G && G.isHost && G.isRoom && !G.local) { const m = { want: G.anytime ? 2 : want, count }; if (JSON.stringify(m) !== JSON.stringify(G.meta || null)) { G.meta = m; if (G.active) G.broadcast(); } } }
   setInterval(() => {
     if (!live() || !G.isHost || !G.isRoom || G.max < 3) return;
-    if (!inLobby() || !want || humans() < Math.min(want, G.max) || document.hidden) { if (count !== -1) { count = -1; tell(); paint(); } return; }
+    const need = G.anytime ? (held ? 0 : 2) : want;
+    if (!inLobby() || !need || humans() < Math.min(need, G.max) || document.hidden) { if (count !== -1) { count = -1; tell(); paint(); } return; }
     count = count < 0 ? 5 : count - 1;
     if (count <= 0) { count = 0; G.act({ k: 'start' }); if (inLobby()) { tell(); paint(); } return; }
     sfx('beep'); tell(); paint();

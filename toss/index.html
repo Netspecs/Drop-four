@@ -191,7 +191,7 @@ function botTick(){clearTimeout(botT);if(!G||G.phase!=='play')return;const id=cu
     const s=botThrow(G.bags,nextBid(id),b=>ownerOf(b)===id,0.5);onAction(id,{k:'toss',a:s.a,p:s.p})},wait)}
 
 /* =================== ROOM =================== */
-const room=GameRoom({prefix:'toss-netspecs-',maxPlayers:4,onChange:()=>ui(),onAction,save:()=>G,load:g=>{G=g;setTimeout(botTick,1500)},viewFor,
+const room=GameRoom({prefix:'toss-netspecs-',anytime:true,maxPlayers:4,onChange:()=>ui(),onAction,save:()=>G,load:g=>{G=g;setTimeout(botTick,1500)},viewFor,
   onPlayers:()=>onPlayers(),canJoin:()=>!G||G.phase!=='over',playing:()=>!!G&&G.phase!=='lobby',onEmit:d=>{if(d&&d.k==='toss')startReplay(d)}});
 
 /* =================== 3D YARD =================== */
@@ -392,7 +392,7 @@ function showWait(v){
   if(!v)$('wNote').textContent=room.status||'Connecting…';
   else if(room.isHost){$('wNote').textContent=room.status||(n<2?'Start now and warm up. Friends jump in when they open the link.':n+' players ready. More can join after you start.');
     if(v.players.length<4)b.append(btn('Add computer',()=>room.addBot(['Sandbagger','Lucky Lou','Hole Hunter','Backyard Bob'][Math.floor(Math.random()*4)]),'ghost'));
-    b.append(btn(n<2?'Start now':'Start',()=>room.act({k:'start'})))}
+    }
   else $('wNote').textContent='You’re in! Waiting for the host to start…';
   b.append(btn('Leave',leave,'ghost'))}
 for(const s of $('seg').children)s.addEventListener('click',()=>room.act({k:'target',t:+s.dataset.t}));

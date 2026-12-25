@@ -5,8 +5,8 @@
 
    Host side:   GameRoom({ prefix, maxPlayers, onChange, onAction(pid, a), onPlayers(), viewFor(pid), onEmit(d),
                            canJoin(), playing(), save() -> plain JSON, load(saved) })
-                canJoin says whether a new friend may sit down now. A game that takes people in mid-game (toss)
-                returns true and also gives playing(), so someone who leaves keeps their place in the turn order.
+                canJoin says whether a new friend may sit down now. A game that takes people in mid-game
+                sets anytime: true (the host can start alone, others drop in) and gives playing(), so someone who leaves keeps their place in the turn order.
                 room.emit(d) sends a one-off message to every phone (and to the host's own onEmit)
    Everyone:    room.host(name) / room.join(code, name) / room.act(action) / room.leave()
                 room.host(name, { local: true }) plays on this phone only (practice, vs computer)
@@ -16,7 +16,7 @@
    save/load let the host's page pick the game up again after a reload.            */
 window.GameRoom = function (opts) {
   const MAX = opts.maxPlayers || 6;
-  const r = { me: GN.id, isHost: false, active: false, code: '', name: '', status: '', players: [], waiting: [], view: null, meta: null, local: false, isRoom: true, max: MAX, min: 2 };
+  const r = { me: GN.id, isHost: false, active: false, code: '', name: '', status: '', players: [], waiting: [], view: null, meta: null, local: false, isRoom: true, anytime: !!opts.anytime, max: MAX, min: 2 };
   const table = new Map();     // host only: id -> { id, name, conn, connected, bot }
   const waiters = new Map();   // host only: id -> { id, name, conn }
   let botN = 0;
