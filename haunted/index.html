@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Haunted House</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chelsea+Market&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a friendly ghost story told with a flashlight under the chin, giggles rather than screams
+   IDEA: you stand in the middle of an old parlor and ghosts drift out of every wall
+   PICTURE: full-screen 3D parlor at night, firelight on one side, moonlight on the other, your flashlight always in the middle of the view
+   COLOUR and TYPE: plum and midnight teal, brass, candle yellow; players' lights in clear bright colours; Chelsea Market for signs, Nunito for text
+   LAYOUT: the room fills the screen; candles and hour on top, a round ghost finder at the bottom, turning buttons beside it */
+:root{--ink:#f6efe0;--muted:#c3b6d6;--panel:rgba(31,20,48,.92);--line:rgba(255,235,200,.18);--gold:#ffd35a;--plum:#7a3fb0;--dark:#140c22}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--dark);color:var(--ink);font:16px/1.45 Nunito,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+button,input{font:inherit}
+canvas#room{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.btn{min-height:46px;padding:0 18px;border-radius:14px;border:0;background:var(--gold);color:#33210a;font-weight:800;cursor:pointer;box-shadow:0 4px 0 #b07f1c}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #b07f1c}
+.btn.ghost{background:rgba(255,235,200,.1);color:var(--ink);box-shadow:none;border:1px solid var(--line)}
+.btn:focus-visible,input:focus-visible,.rb:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.overlay{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:linear-gradient(180deg,rgba(20,12,34,.45),rgba(20,12,34,.82));overflow:auto;z-index:5}
+.panel{width:min(440px,100%);background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:22px;padding:22px}
+.back{display:inline-block;color:var(--muted);text-decoration:none;font-weight:700;margin-bottom:6px;padding:6px 0}
+h1{font:400 clamp(38px,11vw,54px)/1.02 "Chelsea Market",Nunito,sans-serif;margin:0 0 8px;color:var(--gold)}
+h1 span{color:#d9c2ff}
+.sub{color:var(--muted);margin:0 0 18px}
+label,.lab{display:block;font-weight:800;margin:0 0 6px}
+input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:rgba(10,6,20,.6);color:var(--ink);font-size:17px}
+input::placeholder{color:#8f82a6}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>input{flex:1 1 140px}
+.stack>*+*{margin-top:14px}.full{width:100%}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:14px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.note{font-size:14px;color:var(--muted);margin:4px 0 0}
+.plist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.plist li{display:flex;align-items:center;gap:10px;background:rgba(10,6,20,.45);border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-height:46px}
+.dot{width:16px;height:16px;border-radius:50%;flex:none;box-shadow:0 0 10px currentColor}
+.plist .nm{flex:1;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plist .tag{font-size:13px;color:var(--muted)}
+.plist button{min-height:34px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--muted);cursor:pointer}
+.codeline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.seg{display:flex;gap:8px}.seg button{flex:1;min-height:46px;border-radius:12px;border:1px solid var(--line);background:rgba(10,6,20,.45);color:var(--ink);font-weight:800;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--plum);border-color:#b78be0}
+.rules{font-size:14px;color:var(--muted);margin:0;padding-left:18px}
+
+#hud{position:fixed;inset:0;pointer-events:none;display:none}
+#top{position:absolute;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+#life{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:7px 12px 6px;display:flex;align-items:center;gap:12px}
+#hour{font:400 19px/1 "Chelsea Market",Nunito,sans-serif;color:var(--gold);white-space:nowrap}
+#cands{display:flex;gap:4px}
+#cands i{display:block;position:relative;width:9px;height:24px}
+#cands i::after{content:"";position:absolute;left:1px;right:1px;bottom:0;height:13px;border-radius:2px;background:#f2ead6}
+#cands i::before{content:"";position:absolute;left:0;top:0;width:9px;height:12px;border-radius:50% 50% 45% 45%/70% 70% 35% 35%;background:radial-gradient(circle at 50% 75%,#fff6c9,#ffb23d 60%,#f0641e)}
+#cands i.out::before{display:none}#cands i.out::after{background:#6b6078}
+.rb{pointer-events:auto;min-width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-weight:800;cursor:pointer;padding:0 12px}
+#team{position:absolute;left:8px;top:calc(env(safe-area-inset-top) + 58px);display:grid;gap:3px;font-weight:800;font-size:14px;text-shadow:0 1px 3px #000}
+#team div{display:flex;align-items:center;gap:6px}#team .dot{width:11px;height:11px}
+#team .off{opacity:.45}
+#say{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 156px);transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:7px 16px;font-weight:800;text-align:center;max-width:92vw;width:max-content;transition:opacity .3s}
+#radar{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 14px);transform:translateX(-50%);width:130px;height:130px}
+#turn{position:absolute;right:10px;bottom:calc(env(safe-area-inset-bottom) + 14px);max-width:112px;min-height:48px;height:auto;line-height:1.15;font-size:14px;padding:6px 12px}
+#turn[aria-pressed=true]{background:var(--gold);color:#33210a}
+#menu{position:absolute;right:8px;top:calc(env(safe-area-inset-top) + 60px);display:grid;gap:8px;pointer-events:auto}
+#edge{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 110px 30px rgba(150,190,255,.75);transition:opacity .5s}
+#edge.on{opacity:1;transition:none}
+.arrow{position:absolute;top:44%;width:0;height:0;border:18px solid transparent;opacity:0;transition:opacity .2s;filter:drop-shadow(0 0 6px #ff7f9a)}
+#aL{left:2px;border-right-color:#ff9db1;border-left:0}#aR{right:2px;border-left-color:#ff9db1;border-right:0}
+.arrow.on{opacity:.95}
+#flash{position:fixed;left:50%;top:27%;transform:translate(-50%,-50%) scale(.7);font:400 clamp(36px,11vw,64px)/1.05 "Chelsea Market",Nunito,sans-serif;opacity:0;pointer-events:none;transition:opacity .25s,transform .3s cubic-bezier(.3,1.6,.6,1);text-align:center;z-index:3;color:var(--gold);text-shadow:0 3px 0 #3a1a5c,0 0 24px #000;width:92vw}
+#flash.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#flash small{display:block;font:800 .34em Nunito,sans-serif;color:#fff;margin-top:6px;text-shadow:0 1px 6px #000}
+#over{background:linear-gradient(180deg,transparent 20%,rgba(20,12,34,.7));align-items:end;z-index:4;padding-bottom:calc(env(safe-area-inset-bottom) + 62px)}
+#over h1{font-size:34px}
+</style>
+</head>
+<body>
+<canvas id="room" aria-label="A dark parlor you can turn all the way around in"></canvas>
+<div id="edge"></div>
+<div class="overlay" id="lobby">
+  <div class="panel stack">
+    <div><a class="back" href="../">← All games</a>
+      <h1>Haunted <span>House</span></h1>
+      <p class="sub">Ghosts drift in from every side. Turn all the way around, shine your flashlight on them and keep the candles burning until sunrise. Everyone is on the same team.</p></div>
+    <div><label for="nick">Your name</label><input id="nick" maxlength="16" placeholder="e.g. Jack" autocomplete="off"></div>
+    <button class="btn full" id="create">Start an online game</button>
+    <div class="or">or join a game</div>
+    <div><label for="code">Game code</label>
+      <div class="row"><input id="code" maxlength="4" placeholder="4 letters" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:4px"><button class="btn" id="join">Join</button></div></div>
+    <div class="or">alone on this phone</div>
+    <div class="row"><button class="btn ghost" style="flex:1" id="soloG">Gentle night</button><button class="btn ghost" style="flex:1" id="soloS">Spooky night</button></div>
+    <p class="note" id="lobbyNote">Start a game, share the link, then start right away. Friends drop in any time, even in the middle of the night. 1 to 6 players.</p>
+  </div>
+</div>
+<div class="overlay" id="wait" hidden>
+  <div class="panel stack">
+    <h1 style="font-size:32px">Game <span id="wCode"></span></h1>
+    <div class="codeline"></div>
+    <ul class="plist" id="plist"></ul>
+    <div><span class="lab">How spooky?</span><div class="seg" id="seg"><button data-l="gentle" aria-pressed="true">Gentle · 7 candles</button><button data-l="spooky" aria-pressed="false">Spooky · 5 candles</button></div></div>
+    <ul class="rules"><li>Swipe to look around, or turn with your phone.</li><li>Hold your light on a ghost until it pops. Two lights work twice as fast.</li><li>Light up a firefly jar to relight a candle.</li></ul>
+    <p class="note" id="wNote"></p>
+    <div class="row" id="wBtns"></div>
+  </div>
+</div>
+<div id="hud">
+  <div class="arrow" id="aL"></div><div class="arrow" id="aR"></div>
+  <div id="top"><div id="life"><span id="hour"></span><span id="cands" role="img"></span></div><button class="rb" id="mBtn" aria-label="Menu">Menu</button></div>
+  <div id="team"></div>
+  <div id="menu" hidden></div>
+  <div id="say" aria-live="polite" hidden></div>
+  <canvas id="radar" width="260" height="260" aria-hidden="true"></canvas>
+  <button class="rb" id="turn" aria-pressed="false">Turn with phone</button>
+</div>
+<div class="overlay" id="over" hidden><div class="panel stack"><h1 id="oT"></h1><p class="sub" id="oS" style="margin:0"></p><ul class="plist" id="oL"></ul><div class="row" id="oB"></div></div></div>
+<div id="flash" role="status"></div>
+
+<script src="../shared/sfx.js?v=4"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script src="../shared/config.js?v=4"></script>
+<script src="../shared/link.js?v=4"></script>
+<script src="../shared/room.js?v=4"></script>
+<script src="../shared/qr.js?v=4"></script>
+<script src="../shared/invite.js?v=4"></script>
+<script type="module">
+import { newNight, step, autoAim, wrap, off, HOURS, KINDS, WALL, REACH } from './sim.js';
+import { THREE, buildRoom, makeGhost, poseGhost, freeGhost, glow, tx, dir, wallAt, EYE, H } from './room3d.js';
+import * as Snd from './sounds.js';
+const $=id=>document.getElementById(id);
+const COLORS=['#ffd35a','#5ab8ff','#ff7f9a','#7be07b','#c79bff','#ff9f4a'],MAXP=6;
+
+/* =================== HOST GAME =================== */
+let G=null,solo=false,aims={};
+const fresh=l=>{G={phase:'lobby',level:l||'gentle',night:null,round:0,seat:[]}};
+function begin(){G.phase='play';G.round++;G.night=newNight(G.level)}
+const slot=id=>{let i=G.seat.indexOf(id);if(i<0){i=G.seat.findIndex(x=>!room.players.some(p=>p.id===x));if(i<0)i=G.seat.length;G.seat[i]=id}return i};
+function onAction(pid,a){
+  if(!G||!a)return;
+  if(a.k==='aim'){const y=Number(a.y),p=Number(a.p);if(isFinite(y)&&isFinite(p)&&G.phase==='play')aims[pid]={y:wrap(y),p:Math.max(-1.2,Math.min(1.2,p))};return}
+  if(pid!==room.me)return;
+  if(a.k==='level'&&G.phase!=='play'){G.level=a.l==='spooky'?'spooky':'gentle';room.broadcast();return}
+  if((a.k==='start'&&G.phase==='lobby')||(a.k==='again'&&G.phase==='over')){begin();room.broadcast()}
+}
+function onPlayers(){for(const id in aims){const p=room.players.find(x=>x.id===id);if(!p||!p.connected)delete aims[id]}}
+function viewFor(pid){if(!G)return null;const S=G.night;
+  return{phase:G.phase,level:G.level,me:pid,host:room.me,round:G.round,hour:S?S.hour:-1,candles:S?S.candles:0,max:S?S.max:0,won:!!S&&S.over==='won',
+    players:room.players.map(p=>({id:p.id,name:p.name,connected:p.connected,color:COLORS[slot(p.id)%MAXP],got:S&&S.got[p.id]||0}))}}
+let snapAcc=0;
+function hostTick(dt){
+  aims[room.me]={y:yaw,p:pitch};
+  const S=G.night,ev=step(S,dt,aims);
+  if(S.over)G.phase='over';
+  if(ev.length)room.emit({k:'e',l:ev});
+  if(ev.some(e=>e.e!=='come'&&e.e!=='poof'))room.broadcast();
+  snapAcc+=dt;if(snapAcc>=1/15){snapAcc=0;const r=x=>Math.round(x*1000)/1000;
+    room.emit({k:'s',g:S.ghosts.map(g=>[g.id,g.k,r(g.a),r(g.d),r(g.h),r(g.hp/g.max),g.lit,r(g.age)]),p:Object.entries(aims).map(([id,a])=>[id,r(a.y),r(a.p)]),s:S.got,c:S.candles})}
+}
+
+/* =================== ROOM =================== */
+const room=GameRoom({prefix:'haunted-netspecs-',ownInvite:true,maxPlayers:MAXP,onChange:()=>ui(),onAction,save:()=>G,load:g=>{G=g},viewFor,
+  onPlayers,canJoin:()=>true,playing:()=>false,onEmit});
+
+/* =================== 3D =================== */
+const canvas=$('room');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+const scene=new THREE.Scene();scene.background=new THREE.Color('#0c0716');
+const camera=new THREE.PerspectiveCamera(70,1,.05,60);camera.rotation.order='YXZ';camera.position.set(0,EYE,0);scene.add(camera);
+const hemi=new THREE.HemisphereLight('#6f7fc4','#2a1830',1.35);scene.add(hemi);
+const moon=[1,6].map(i=>{const l=new THREE.PointLight('#7f9dff',9,8,1.6),[x,z]=dir(i*Math.PI/4);l.position.set(x*7.2,2.6,z*7.2);scene.add(l);return l});
+const house=buildRoom(scene);
+const torch=new THREE.SpotLight('#fff3d6',95,16,.205,.5,1.1);torch.position.set(.12,-.18,0);torch.target.position.set(0,0,-8);camera.add(torch,torch.target);
+const dust=new THREE.Sprite(new THREE.SpriteMaterial({map:glow(),color:'#fff0c9',opacity:.1,blending:THREE.AdditiveBlending,depthTest:false,depthWrite:false}));dust.position.set(0,0,-6);dust.scale.setScalar(3.4);camera.add(dust);
+/* friends' flashlights: a spot on the wall in their colour, a soft beam and their name */
+const beams=new Map();
+const beamGeo=new THREE.CylinderGeometry(.13,.01,1,18,1,true);beamGeo.rotateX(Math.PI/2);beamGeo.translate(0,0,.5);
+function beamFor(p){let b=beams.get(p.id);if(b&&b.color===p.color&&b.name===p.name)return b;if(b)dropBeam(p.id);
+  const add=o=>new THREE.MeshBasicMaterial({color:p.color,transparent:true,opacity:o,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+  b={color:p.color,name:p.name,y:0,p:0,ty:0,tp:0,g:new THREE.Group()};
+  b.spot=new THREE.Mesh(new THREE.PlaneGeometry(3,3),add(.5));b.spot.material.map=glow();b.cone=new THREE.Mesh(beamGeo,add(.045));
+  b.tag=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthTest:false,map:tx(256,64,x=>{x.font='800 38px Nunito,system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.lineWidth=8;x.strokeStyle='rgba(15,8,28,.85)';x.strokeText(p.name,128,34);x.fillStyle=p.color;x.fillText(p.name,128,34)})}));b.tag.scale.set(1.9,.475,1);b.tag.renderOrder=5;
+  b.g.add(b.spot,b.cone,b.tag);scene.add(b.g);beams.set(p.id,b);return b}
+function dropBeam(id){const b=beams.get(id);if(!b)return;scene.remove(b.g);b.spot.material.dispose();b.cone.material.dispose();b.tag.material.map.dispose();b.tag.material.dispose();beams.delete(id)}
+function layBeam(b,i){const [sx,sz]=dir(b.y),D=wallAt(b.y),rise=D*Math.tan(b.p);let k=1;const y=EYE+rise;if(y>H-.05)k=(H-.05-EYE)/rise;else if(y<.05)k=(EYE-.05)/-rise;
+  const e=new THREE.Vector3(sx*D*k*.985,EYE+rise*k,sz*D*k*.985),o=new THREE.Vector3(Math.cos(i*2.1)*.5,1.15,Math.sin(i*2.1)*.5);
+  b.spot.position.copy(e);b.spot.lookAt(0,EYE,0);b.cone.position.copy(o);b.cone.lookAt(e);b.cone.scale.set(o.distanceTo(e),o.distanceTo(e),o.distanceTo(e));b.tag.position.set(e.x*.9,Math.min(H-.3,Math.max(.6,e.y-1.15)),e.z*.9)}
+/* puffs */
+const puffs=[];
+function puff(a,d,h,col,n){const [sx,sz]=dir(a);for(let i=0;i<n;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glow(),color:col,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));s.position.set(sx*d,h,sz*d);const u=Math.random()*6.283,v=Math.random()*2-1,q=Math.sqrt(1-v*v),m=.8+Math.random()*1.4;s.userData={v:[Math.cos(u)*q*m,v*m+.7,Math.sin(u)*q*m],t:0};s.scale.setScalar(.35+Math.random()*.35);scene.add(s);puffs.push(s)}}
+function fit(){const w=innerWidth,h=innerHeight,a=w/h;renderer.setSize(w,h,false);camera.aspect=a;camera.fov=a<.8?74:a<1.3?62:52;camera.updateProjectionMatrix()}
+addEventListener('resize',fit);fit();
+
+/* =================== LOOKING AROUND =================== */
+let yaw=0,pitch=0,spin=0,tilt=0,held=null,gyro=null,gyroOff=0;const keys=new Set();
+const clampP=p=>Math.max(-.85,Math.min(.85,p));
+canvas.addEventListener('pointerdown',e=>{held={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now()};spin=tilt=0;try{canvas.setPointerCapture(e.pointerId)}catch(_){}});
+canvas.addEventListener('pointermove',e=>{if(!held||e.pointerId!==held.id)return;const dx=e.clientX-held.x,dy=e.clientY-held.y,now=performance.now(),dt=Math.max(4,now-held.t)/1000;held.x=e.clientX;held.y=e.clientY;held.t=now;
+  const k=Math.min(.0062,2.3/Math.min(innerWidth,700));turnBy(-dx*k);if(!gyro)pitch=clampP(pitch+dy*.0038);
+  spin=spin*.6+(-dx*k/dt)*.4;tilt=tilt*.6+(dy*.0038/dt)*.4;swiped+=Math.abs(dx)});
+const lift=e=>{if(!held||e.pointerId!==held.id)return;if(performance.now()-held.t>70)spin=tilt=0;spin=Math.max(-7,Math.min(7,spin));held=null};
+canvas.addEventListener('pointerup',lift);canvas.addEventListener('pointercancel',lift);
+let swiped=0;
+function turnBy(d){if(gyro)gyroOff=wrap(gyroOff+d);else yaw=wrap(yaw+d)}
+addEventListener('keydown',e=>{if(/^Arrow/.test(e.key)&&document.activeElement.tagName!=='INPUT'){keys.add(e.key);if($('hud').style.display==='block')e.preventDefault()}});
+addEventListener('keyup',e=>keys.delete(e.key));addEventListener('blur',()=>keys.clear());
+/* Turning the phone. iPhones ask first, and only from a tap, so this always sits behind the button. Swiping keeps working. */
+const qd=new THREE.Quaternion(),q0=new THREE.Quaternion(),q1=new THREE.Quaternion(-Math.SQRT1_2,0,0,Math.SQRT1_2),eul=new THREE.Euler(),fwd=new THREE.Vector3(),Z=new THREE.Vector3(0,0,1),RAD=Math.PI/180;
+let gyroSeen=false,gyroT=null;
+function onTilt(e){if(e.alpha===null||e.beta===null||e.gamma===null||e.alpha===undefined)return;
+  const o=((screen.orientation&&screen.orientation.angle)||window.orientation||0)*RAD;
+  eul.set(e.beta*RAD,e.alpha*RAD,-e.gamma*RAD,'YXZ');qd.setFromEuler(eul).multiply(q1).multiply(q0.setFromAxisAngle(Z,-o));fwd.set(0,0,-1).applyQuaternion(qd);
+  const y=Math.atan2(fwd.x,-fwd.z),p=Math.asin(Math.max(-1,Math.min(1,fwd.y)));
+  if(!gyroSeen){gyroSeen=true;clearTimeout(gyroT);gyroOff=wrap(yaw-y);gyro={y,p};paintTurn()}else{gyro.y=y;gyro.p=p}}
+async function gyroOn(){
+  const D=window.DeviceOrientationEvent;if(!D){tell('This phone doesn’t share motion here. Swipe to look around.');return}
+  if(typeof D.requestPermission==='function'){let ok='';try{ok=await D.requestPermission()}catch(e){}
+    if(ok!=='granted'){tell('Motion is off for this page. Swipe to look around. To turn it on, close this tab, open the link again and tap Allow.',6500);return}}
+  gyroSeen=false;addEventListener('deviceorientation',onTilt);
+  clearTimeout(gyroT);gyroT=setTimeout(()=>{if(!gyroSeen){gyroOff_();tell('This phone isn’t sharing motion. Swipe to look around.')}},1800);
+  tell('Hold your phone up and turn around with it')}
+function gyroOff_(){removeEventListener('deviceorientation',onTilt);clearTimeout(gyroT);if(gyro){yaw=wrap(gyro.y+gyroOff);pitch=clampP(gyro.p)}gyro=null;gyroSeen=false;paintTurn()}
+function paintTurn(){$('turn').setAttribute('aria-pressed',String(!!gyro));$('turn').textContent=gyro?'Turning with phone':'Turn with phone'}
+$('turn').addEventListener('click',()=>{SFX.play('click');gyro?(gyroOff_(),tell('Swipe to look around')):gyroOn()});
+
+/* =================== WHAT EVERY PHONE SEES =================== */
+const shownG=new Map();let lastAim=0,sentY=9,sentP=9,got={},cands=0,maxC=0,near=0;
+function onEmit(d){if(!d)return;
+  if(d.k==='e'&&Array.isArray(d.l)){for(const e of d.l)happen(e);return}
+  if(d.k!=='s'||!Array.isArray(d.g))return;
+  got=d.s||{};if(room.isHost)return;
+  const seen=new Set();for(const [id,k,a,dd,h,hp,lit,age] of d.g){if(!KINDS[k])continue;seen.add(id);const o=shownG.get(id)||put(id,k,a,dd,h,age);o.ta=a;o.td=dd;o.th=h;o.thp=hp;o.lit=lit;o.age=Math.max(o.age,age)}
+  for(const id of [...shownG.keys()])if(!seen.has(id))gone(id);
+  setBeams(d.p)}
+function put(id,k,a,d,h,age){const g=makeGhost(k);scene.add(g);const o={g,k,a,d,h,hp:1,ta:a,td:d,th:h,thp:1,lit:0,age:age||0};shownG.set(id,o);return o}
+function gone(id){const o=shownG.get(id);if(!o)return;scene.remove(o.g);freeGhost(o.g);shownG.delete(id)}
+function setBeams(list){const v=room.view;if(!v||!Array.isArray(list))return;const on=new Set();for(const [id,y,p] of list){if(id===v.me)continue;const pl=v.players.find(x=>x.id===id);if(!pl||!pl.connected)continue;on.add(id);const nu=!beams.has(id),b=beamFor(pl);b.ty=y;b.tp=p;if(nu){b.y=y;b.p=p}}
+  for(const id of [...beams.keys()])if(!on.has(id))dropBeam(id)}
+const panOf=a=>Math.sin(wrap(a-yaw));
+const nm=id=>{const v=room.view;if(!v)return'';if(id===v.me)return'You';const p=v.players.find(x=>x.id===id);return p?p.name:'A friend'};
+const names=ids=>{const v=room.view,l=[...ids].sort((a,b)=>(b===v.me)-(a===v.me)).map(nm);return l.length<2?l.join(''):l.slice(0,-1).join(', ')+' and '+l[l.length-1]};
+let hints=0,sneakTold=false,bigTold=false;
+function happen(e){
+  if(e.e==='come'){Snd.play({boo:'woo',zip:'zip',sneak:'sneak',big:'big',spark:'spark'}[e.k]||'woo',panOf(e.a));
+    if(e.k==='spark')tell('A firefly jar! Light it up to relight a candle');
+    else if(e.k==='big')flash('Here comes the big one!','Everyone, shine together');
+    else if(e.k==='sneak'&&!sneakTold){sneakTold=true;tell('Shh… some ghosts are hard to see until your light finds them')}}
+  if(e.e==='poof'){Snd.play('poof',panOf(e.a));gone(e.id);puff(e.a,e.d,e.h,{boo:'#cfe0ff',zip:'#a8ffd9',sneak:'#cfb0ff',big:'#ffc4e2'}[e.k],e.k==='big'?26:11);
+    const v=room.view;if(v&&e.by.includes(v.me)){if(e.k==='big')flash(e.by.length>1?'Team pop!':'Popped the big one!',names(e.by)+' · 3 points');else if(e.by.length>1)tell(names(e.by)+' got it together!',1300);try{navigator.vibrate&&navigator.vibrate(e.k==='big'?[40,40,80]:25)}catch(_){}}}
+  if(e.e==='boo'){Snd.play('boo',panOf(e.a));gone(e.id);$('edge').classList.add('on');requestAnimationFrame(()=>setTimeout(()=>$('edge').classList.remove('on'),120));flash('Boo!','A ghost blew out a candle')}
+  if(e.e==='relight'){Snd.play('light');gone(e.id);puff(e.a,e.d,e.h,'#ffd35a',16);flash('Candle relit!',names(e.by)+' caught the fireflies')}
+  if(e.e==='hour'){Snd.play('bell',Math.max(1,Math.min(3,e.hour||3)));flash(e.hour?HOURS[e.hour]:'Midnight',['The ghosts are waking up','Quick little ones are about','Some are hard to see','Something big is coming','Almost morning','Last hour before sunrise'][e.hour])}
+  if(e.e==='clear')tell(HOURS[e.hour]+' is over. Take a breath…',2600)}
+let sayT=null;function tell(t,ms){const s=$('say');s.textContent=t;s.hidden=false;clearTimeout(sayT);sayT=setTimeout(()=>{s.hidden=true},ms||3800)}
+let fq=[],fb=false;function flash(t,sub){if(fq.length>2)fq.shift();fq.push([t,sub]);if(!fb)nextF()}
+function nextF(){const x=fq.shift();if(!x){fb=false;return}fb=true;const f=$('flash');f.textContent=x[0];if(x[1]){const s=document.createElement('small');s.textContent=x[1];f.append(s)}f.classList.add('show');setTimeout(()=>{f.classList.remove('show');setTimeout(nextF,260)},1500)}
+
+/* =================== LOOP =================== */
+const clock=new THREE.Clock();let dawn=0,nearT=0,slow=0,frames=0;
+const radar=$('radar').getContext('2d');
+function drawRadar(v){const x=radar,c=130,r=122;x.clearRect(0,0,260,260);x.fillStyle='rgba(20,12,34,.78)';x.beginPath();x.arc(c,c,r,0,7);x.fill();x.strokeStyle='rgba(255,235,200,.35)';x.lineWidth=3;x.stroke();
+  const hf=Math.atan(Math.tan(camera.fov*RAD/2)*camera.aspect);x.fillStyle='rgba(255,240,200,.2)';x.beginPath();x.moveTo(c,c);x.arc(c,c,r-3,-Math.PI/2-hf,-Math.PI/2+hf);x.fill();
+  for(const [id,b] of beams){const a=wrap(b.y-yaw)-Math.PI/2;x.strokeStyle=b.color;x.globalAlpha=.75;x.lineWidth=5;x.beginPath();x.arc(c,c,r-6,a-.13,a+.13);x.stroke();x.globalAlpha=1}
+  for(const o of shownG.values()){const a=wrap(o.a-yaw),q=Math.max(.16,(o.d-REACH)/(WALL-REACH))*(r-22),X=c+Math.sin(a)*q,Y=c-Math.cos(a)*q,close=o.d<3.6&&o.k!=='spark';
+    x.fillStyle=o.k==='spark'?'#ffd35a':close?'#ff7f9a':o.k==='sneak'?'rgba(217,194,255,.6)':'#eef2ff';x.beginPath();x.arc(X,Y,(o.k==='big'?15:o.k==='zip'?7:10)*(close?1.15+.15*Math.sin(clock.elapsedTime*10):1),0,7);x.fill()}
+  x.fillStyle='#ffd35a';x.beginPath();x.moveTo(c,c-13);x.lineTo(c+9,c+9);x.lineTo(c-9,c+9);x.fill()}
+function loop(){
+  const dt=Math.min(clock.getDelta(),.12),t=clock.elapsedTime,v=room.view,playing=!!v&&v.phase==='play';
+  // an older phone that can't keep up draws a little coarser instead of stuttering
+  if(!document.hidden&&++frames>30){slow+=dt;if(frames===90){if(slow/60>.03&&renderer.getPixelRatio()>1){renderer.setPixelRatio(Math.max(1,renderer.getPixelRatio()*.75));fit()}frames=slow=0}}
+  // look
+  if(keys.size){const s=dt*2.3;if(keys.has('ArrowLeft'))turnBy(-s);if(keys.has('ArrowRight'))turnBy(s);if(!gyro){if(keys.has('ArrowUp'))pitch=clampP(pitch+s*.5);if(keys.has('ArrowDown'))pitch=clampP(pitch-s*.5)}}
+  if(!held&&(Math.abs(spin)>.02||Math.abs(tilt)>.02)){turnBy(spin*dt);if(!gyro)pitch=clampP(pitch+tilt*dt);const f=Math.exp(-dt*5.5);spin*=f;tilt*=f}
+  if(gyro){const k=1-Math.exp(-dt*22);yaw=wrap(yaw+wrap(gyro.y+gyroOff-yaw)*k);pitch+=(Math.max(-1.1,Math.min(1.1,gyro.p))-pitch)*k}
+  else if(!v||v.phase==='lobby'){yaw=wrap(yaw+dt*.09)}
+  camera.rotation.set(pitch,-yaw,0);
+  // the night
+  if(room.isHost&&G&&G.phase==='play'&&G.night){hostTick(dt);const S=G.night,ids=new Set();for(const g of S.ghosts){ids.add(g.id);const o=shownG.get(g.id)||put(g.id,g.k,g.a,g.d,g.h,g.age);o.a=o.ta=g.a;o.d=o.td=g.d;o.h=o.th=g.h;o.hp=o.thp=g.hp/g.max;o.lit=g.lit;o.age=g.age}
+    for(const id of [...shownG.keys()])if(!ids.has(id))gone(id);setBeams(Object.entries(aims).map(([id,a])=>[id,a.y,a.p]))}
+  else if(playing){const now=performance.now();if(now-lastAim>80&&(Math.abs(wrap(yaw-sentY))+Math.abs(pitch-sentP)>.004||now-lastAim>900)){lastAim=now;sentY=yaw;sentP=pitch;room.act({k:'aim',y:+yaw.toFixed(3),p:+pitch.toFixed(3)})}}
+  if(!playing){if(shownG.size)for(const id of [...shownG.keys()])gone(id);if(beams.size)for(const id of [...beams.keys()])dropBeam(id)}
+  const e=1-Math.exp(-dt*11);let worst=null;
+  for(const o of shownG.values()){if(!room.isHost){o.a=wrap(o.a+wrap(o.ta-o.a)*e);o.d+=(o.td-o.d)*e;o.h+=(o.th-o.h)*e;o.hp+=(o.thp-o.hp)*e;o.age+=dt}
+    poseGhost(o.g,o,t);if(o.k!=='spark'&&o.d<4.2&&(!worst||o.d<worst.d))worst=o}
+  let i=0;for(const b of beams.values()){b.y=wrap(b.y+wrap(b.ty-b.y)*e);b.p+=(b.tp-b.p)*e;layBeam(b,++i)}
+  for(let j=puffs.length-1;j>=0;j--){const s=puffs[j],u=s.userData;u.t+=dt;s.position.x+=u.v[0]*dt;s.position.y+=u.v[1]*dt;s.position.z+=u.v[2]*dt;s.material.opacity=Math.max(0,1-u.t/.8);if(u.t>.8){scene.remove(s);s.material.dispose();puffs.splice(j,1)}}
+  // a close ghost you can't see: point the way
+  const w=worst?wrap(worst.a-yaw):0,out=worst&&Math.abs(w)>.5;$('aL').classList.toggle('on',!!out&&w<0);$('aR').classList.toggle('on',!!out&&w>0);
+  if(worst&&!worst.lit&&t>nearT){nearT=t+1.1;Snd.play('near',panOf(worst.a))}
+  // light
+  const won=v&&v.phase==='over'&&v.won;dawn+=((won?1:0)-dawn)*Math.min(1,dt*.7);hemi.intensity=1.35+dawn*2;hemi.color.set('#6f7fc4').lerp(new THREE.Color('#ffd9a8'),dawn);moon.forEach(l=>{l.intensity=9+dawn*26;l.color.set('#7f9dff').lerp(new THREE.Color('#ffcf8a'),dawn)});
+  torch.visible=dust.visible=playing||!v||v.phase==='lobby';house.tick(t);
+  const lit=playing&&room.isHost&&G.night?G.night.candles:v&&v.phase!=='lobby'?v.candles:7;house.candles.forEach((s,k)=>{s.visible=k<lit;s.scale.y=.3+Math.sin(t*12+k*2)*.025});
+  if(playing){drawRadar(v)}
+  renderer.render(scene,camera);requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+
+/* =================== UI =================== */
+let shown=null,overSeen='',teamKey='';
+function btn(label,fn,cls){const b=document.createElement('button');b.className='btn '+(cls||'');b.textContent=label;b.addEventListener('click',fn);return b}
+function person(p,tag,x){const li=document.createElement('li'),d=document.createElement('span'),n=document.createElement('span'),t=document.createElement('span');d.className='dot';d.style.background=d.style.color=p.color;n.className='nm';n.textContent=p.name+(p.id===room.view.me?' (you)':'');t.className='tag';t.textContent=tag;li.append(d,n,t);if(x)li.append(x);return li}
+function ui(){
+  const v=room.view;
+  if(!v){if(room.active||!$('wait').hidden)showWait(null);return}
+  if(v.phase==='lobby'){showWait(v);$('over').hidden=true;return}
+  const first=!shown||shown.phase==='lobby'||shown.round!==v.round;
+  $('wait').hidden=true;$('lobby').hidden=true;$('hud').style.display='block';
+  if(first&&v.phase==='play'){got={};fq=[];sneakTold=false;tell('Swipe to look all the way around. Hold your light on a ghost to pop it',6000);$('over').hidden=true}
+  shown=v;
+  $('hour').textContent=v.phase==='over'?(v.won?'Sunrise':HOURS[Math.max(0,v.hour)]):v.hour<0?'11:59 PM':HOURS[v.hour];
+  const c=$('cands');c.innerHTML='';for(let i=0;i<v.max;i++){const e=document.createElement('i');if(i>=v.candles)e.className='out';c.append(e)}c.setAttribute('aria-label',v.candles+' of '+v.max+' candles lit');
+  house.clock(v.won?6:Math.max(0,v.hour),v.hour<0?-.02:0);teamKey='';team();
+  Snd.ambience(v.phase==='play');
+  if(v.phase==='over')showOver(v);else $('over').hidden=true}
+function team(){const v=room.view;if(!v||v.phase==='lobby')return;const k=v.players.map(p=>p.id+p.connected+(got[p.id]||p.got||0)).join();if(k===teamKey)return;teamKey=k;const T=$('team');T.innerHTML='';
+  for(const p of v.players){const d=document.createElement('div'),s=document.createElement('span');s.className='dot';s.style.background=s.style.color=p.color;d.append(s,(p.id===v.me?'You':p.name)+' '+(got[p.id]||p.got||0));if(!p.connected)d.className='off';T.append(d)}}
+setInterval(team,250);
+function showOver(v){
+  const key=v.round+':'+room.code;const total=v.players.reduce((s,p)=>s+(p.got||0),0);
+  $('oT').textContent=v.won?'You made it to sunrise!':'Lights out!';
+  $('oS').textContent=v.won?'The ghosts have gone to bed with '+v.candles+(v.candles===1?' candle':' candles')+' still burning.':'The last candle went out at '+HOURS[Math.max(0,v.hour)]+'. The ghosts are giggling.';
+  const L=$('oL');L.innerHTML='';[...v.players].sort((a,b)=>b.got-a.got).forEach(p=>L.append(person(p,p.got+(p.got===1?' point':' points'))));
+  const B=$('oB');B.innerHTML='';
+  if(room.isHost){B.append(btn(v.won?'Play again':'Try again',()=>room.act({k:'again'})));const o=v.level==='gentle'?'spooky':'gentle';B.append(btn(o==='spooky'?'Go spooky':'Go gentle',()=>{room.act({k:'level',l:o});room.act({k:'again'})},'ghost'))}
+  else $('oS').textContent+=' Waiting for the host to start another night.';
+  B.append(btn('Leave',leave,'ghost'));$('over').hidden=false;$('menu').hidden=true;
+  if(overSeen!==key){overSeen=key;fq=[];if(v.won){Snd.play('rooster');SFX.play('win');setTimeout(()=>SFX.play('cheer'),700)}else SFX.play('lose')}}
+$('mBtn').addEventListener('click',()=>{const m=$('menu');if(!m.hidden){m.hidden=true;return}m.innerHTML='';if(!solo)m.append(btn('Invite',()=>{m.hidden=true;GN.invite()}));m.append(btn('Leave',leave,'ghost'));for(const b of m.children)b.style.background=b.className.includes('ghost')?'rgba(31,20,48,.95)':'';m.hidden=false});
+function showWait(v){
+  $('lobby').hidden=true;$('hud').style.display='none';$('wait').hidden=false;$('wCode').textContent=room.code;
+  const l=$('plist');l.innerHTML='';
+  (v?v.players:[]).forEach(p=>{let x=null;if(room.isHost&&p.id!==room.me){x=document.createElement('button');x.textContent='Remove';x.addEventListener('click',()=>room.removePlayer(p.id))}l.append(person(p,p.id===v.host?'Host':p.connected?'Ready':'Reconnecting…',x))});
+  for(const s of $('seg').children){s.setAttribute('aria-pressed',v?String(s.dataset.l===v.level):'false');s.disabled=!room.isHost}
+  $('wNote').textContent=!v?room.status||'Connecting…':room.isHost?room.status||'Start now if you like. Friends drop in whenever they open the link.':'You’re in! Waiting for the host to start…';
+  const b=$('wBtns');b.innerHTML='';b.append(btn('Leave',leave,'ghost'))}
+for(const s of $('seg').children)s.addEventListener('click',()=>room.act({k:'level',l:s.dataset.l}));
+
+/* =================== LOBBY =================== */
+$('nick').value=(()=>{try{return localStorage.getItem('gn-name')||''}catch(e){return''}})();
+const nick=()=>{const n=$('nick').value.trim().slice(0,16);try{localStorage.setItem('gn-name',n)}catch(e){}return n||'Player'};
+function needLib(){if(room.ready())return false;$('lobbyNote').textContent='Couldn’t load the connection library. Check your internet and reload.';return true}
+function reset(){shown=null;overSeen='';got={};aims={};fq=[];for(const id of [...shownG.keys()])gone(id);$('over').hidden=true;$('menu').hidden=true;$('say').hidden=true}
+$('create').addEventListener('click',()=>{if(needLib())return;solo=false;reset();fresh('gentle');room.host(nick())});
+for(const [id,l] of [['soloG','gentle'],['soloS','spooky']])$(id).addEventListener('click',()=>{if(needLib())return;solo=true;reset();fresh(l);room.host(nick(),{local:true});room.act({k:'start'})});
+$('join').addEventListener('click',()=>{const c=$('code').value.trim().toUpperCase();
+  if(!/^[A-Z0-9]{4}$/.test(c)){$('lobbyNote').textContent='Enter the 4-letter code from the host’s screen.';return}
+  if(needLib())return;solo=false;G=null;reset();room.join(c,nick());showWait(null)});
+$('code').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click()});
+function leave(){room.leave();G=null;reset();if(gyro)gyroOff_();Snd.ambience(false);$('wait').hidden=true;$('hud').style.display='none';$('lobby').hidden=false;history.replaceState(null,'',location.pathname)}
+const q=new URLSearchParams(location.search).get('g');
+if(q&&/^[A-Za-z0-9]{4}$/.test(q)){$('code').value=q.toUpperCase();$('lobbyNote').textContent='You’ve been invited! Type your name and tap Join.'}
+window.__haunt={get G(){return G},get yaw(){return yaw},get pitch(){return pitch},look(y,p){if(gyro)gyroOff_();yaw=wrap(y);pitch=p||0;spin=tilt=0},get ghosts(){return[...shownG.values()].map(o=>({k:o.k,a:o.a,d:o.d,h:o.h,lit:o.lit,hp:o.hp}))},get gyro(){return!!gyro},auto(dt){const S={ghosts:[...shownG.values()].map(o=>({k:o.k,a:o.a,d:o.d,h:o.h,age:o.age}))},a={y:yaw,p:pitch};autoAim(S,a,dt||.1,3);yaw=a.y;pitch=a.p}};
+</script>
+<script>SFX.button({left:'10px',bottom:'calc(env(safe-area-inset-bottom) + 14px)'})</script>
+</body>
+</html>
