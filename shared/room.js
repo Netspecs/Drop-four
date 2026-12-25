@@ -4,9 +4,9 @@
    Sits on shared/link.js, which finds the other phones and keeps the line alive.
 
    Host side:   GameRoom({ prefix, maxPlayers, onChange, onAction(pid, a), onPlayers(), viewFor(pid), onEmit(d),
-                           canJoin(), playing(), save() -> plain JSON, load(saved) })
+                           canJoin(), playing(), inviteAt: CSS for the small Invite button, save() -> plain JSON, load(saved) })
                 canJoin says whether a new friend may sit down now. A game that takes people in mid-game
-                sets anytime: true (the host can start alone, others drop in) and gives playing(), so someone who leaves keeps their place in the turn order.
+                gives playing(), so someone who leaves keeps their place in the turn order.
                 room.emit(d) sends a one-off message to every phone (and to the host's own onEmit)
    Everyone:    room.host(name) / room.join(code, name) / room.act(action) / room.leave()
                 room.host(name, { local: true }) plays on this phone only (practice, vs computer)
@@ -16,7 +16,7 @@
    save/load let the host's page pick the game up again after a reload.            */
 window.GameRoom = function (opts) {
   const MAX = opts.maxPlayers || 6;
-  const r = { me: GN.id, isHost: false, active: false, code: '', name: '', status: '', players: [], waiting: [], view: null, meta: null, local: false, isRoom: true, anytime: !!opts.anytime, max: MAX, min: 2 };
+  const r = { me: GN.id, isHost: false, active: false, code: '', name: '', status: '', players: [], waiting: [], view: null, meta: null, local: false, isRoom: true, idle: opts.idle || null, ownInvite: !!opts.ownInvite, inviteAt: opts.inviteAt || '', max: MAX, min: 2 };
   const table = new Map();     // host only: id -> { id, name, conn, connected, bot }
   const waiters = new Map();   // host only: id -> { id, name, conn }
   let botN = 0;
@@ -39,6 +39,13 @@ window.GameRoom = function (opts) {
   r.connected = () => r.isHost ? r.active : L.up();
   /* People who can play right now: on the line, or a computer. */
   r.here = () => r.players.filter(p => p.connected || p.bot).length;
+
+  /* For games that take people in mid-game. ids: the players in the running game.
+     alone: nobody else is in it (someone whose line dropped still counts; someone who left doesn't).
+     newcomers: friends who are here but not in it yet. gone: this player left for good. */
+  r.alone = ids => !r.players.some(p => p.id !== r.me && ids.includes(p.id) && !p.left);
+  r.newcomers = ids => r.players.filter(p => p.connected && !p.bot && !ids.includes(p.id)).map(p => p.id);
+  r.gone = id => { const p = r.players.find(x => x.id === id); return !p || !!p.left; };
 
   /* ---------- host ---------- */
   function listPlayers() { r.players = [...table.values()].map(p => ({ id: p.id, name: p.name, connected: p.connected, bot: !!p.bot, left: !!p.left, host: p.id === GN.id })); }
@@ -101,7 +108,13 @@ window.GameRoom = function (opts) {
         if (started || table.size >= MAX) {
           waiters.set(id, { id, name, conn: c });
           L.send(c, { t: 'wait', why: started && table.size < MAX ? 'They’ve already started. Stay here and you’ll be in the next game.' : 'This game is full. Stay here and you’ll go in when there’s room or when they pick the next game.' });
-          listWaiting(); return;
+          listWaiting();
+          // two-player game: a friend who dropped off and doesn't come back gives up the seat to someone who is here
+          if (MAX === 2) setTimeout(() => {
+            const off = [...table.values()].find(p => !p.bot && p.id !== GN.id && !p.connected);
+            if (r.active && off && waiters.has(id)) { table.delete(off.id); listPlayers(); admit(); changed(); }
+          }, 15000);
+          return;
         }
         seat(id, name, c);
       }
@@ -112,7 +125,7 @@ window.GameRoom = function (opts) {
       for (const p of table.values()) if (p.conn === c) {
         p.conn = null; p.connected = false; p.left = true;
         if (opts.playing ? !opts.playing() : !opts.canJoin || opts.canJoin() || MAX === 2) table.delete(p.id);      // mid-game in a bigger group they keep their seat, shown as away
-        if (MAX === 2) admit();
+        listPlayers(); if (!opts.canJoin || opts.canJoin()) admit();
         changed();
       }
       L.drop(c); return;
@@ -127,7 +140,7 @@ window.GameRoom = function (opts) {
   };
   function onGuestData(c, d) {
     if (d.t === 'emit') { if (opts.onEmit) opts.onEmit(d.d); return; }
-    if (d.t === 'view') { r.view = d.v; r.players = Array.isArray(d.players) ? d.players : []; r.meta = d.meta && typeof d.meta === 'object' ? { want: d.meta.want | 0, count: Number.isInteger(d.meta.count) ? d.meta.count : -1 } : null; r.status = ''; fire(); }
+    if (d.t === 'view') { r.view = d.v; r.players = Array.isArray(d.players) ? d.players : []; r.meta = d.meta && typeof d.meta === 'object' ? { count: Number.isInteger(d.meta.count) ? d.meta.count : -1 } : null; r.status = ''; fire(); }
     else if (d.t === 'wait') { r.status = clean(d.why, 160); fire(); }
     else if (d.t === 'hostleft') { r.view = null; r.players = []; r.status = 'The host is picking the next game. Stay on this screen and you’ll go along by yourself.'; fire(); }
     else if (d.t === 'moved') { L.leave(); r.active = false; r.status = 'You’re playing in another tab on this phone.'; fire(); }

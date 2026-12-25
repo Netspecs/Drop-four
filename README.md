@@ -21,9 +21,9 @@ Multiplayer games that run in any phone browser. iPhone and Android play togethe
 | Desk Derby (3D real-time racing, 2–4 players, computer drivers) | `derby/` |
 
 ## How it works
-Start a game and invite people: in the same room they scan the code on your screen, anywhere else you tap **Invite someone** and text the link. They tap **Join**. Two-player games start as soon as the friend is in; bigger games start by themselves when the number of players you picked are in, or when you tap **Start**.
+Start a game and invite people: in the same room they scan the code on your screen, anywhere else you tap **Invite someone** and text the link. They tap **Join**. Tap **Start now** whenever you like: you warm up (or make the first move) and friends drop in as they arrive. The first friend starts a fresh game with you; later ones are dealt in, except in Desk Derby, where they join the next race.
 
-You can leave the browser to send the link. Your game is kept on your phone and comes back on the same code, even after a reload. One code lasts the whole evening: when the host picks another game, everyone goes along. Someone who opens the link after the start waits for the next game.
+You can leave the browser to send the link. Your game is kept on your phone and comes back on the same code, even after a reload. One code lasts the whole evening: when the host picks another game, everyone goes along. If a game is full, the next person waits for a seat or the next game.
 
 Phones connect directly over WebRTC using PeerJS. Most games also have pass and play or a computer opponent.
 

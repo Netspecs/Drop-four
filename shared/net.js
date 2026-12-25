@@ -30,6 +30,9 @@ window.GameNet = function (opts) {
   n.link = () => location.origin + location.pathname + '?g=' + n.code;
   n.ready = () => typeof Peer !== 'undefined';
   n.connected = () => n.isHost ? !!(seat && seat.open) : seated && L.up();
+  /* The host can look at the board and make the first move before the friend is in. */
+  n.open = () => n.isHost ? n.active : n.connected();
+  n.waitText = () => 'Waiting for ' + (n.lastName || 'your friend') + '…';
   const other = () => n.isHost ? seat : L.conn;
   const send = o => { if (n.connected()) L.send(other(), o); };
   const mine = () => ({ t: 'state', g: n.state.g, moves: n.state.moves });

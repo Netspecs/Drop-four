@@ -66,7 +66,7 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1.5px 
       <div class="row"><input id="code" maxlength="4" placeholder="4 letters" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:4px"><button class="btn" id="join">Join</button></div></div>
     <div class="or">just me</div>
     <button class="btn ghost full" id="solo">Play the computer</button>
-    <p class="note" id="lobbyNote">Start a game, share the link with everyone at the table, then tap Start. 2 to 4 players.</p>
+    <p class="note" id="lobbyNote">Start a game, invite people, then tap Start now. Friends are dealt in as they arrive. 2 to 4 players.</p>
   </div>
 </div>
 <div class="overlay" id="wait" hidden>
@@ -127,13 +127,13 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1.5px 
 <div id="flash"></div>
 <div id="sheet" hidden></div>
 
-<script src="../shared/sfx.js?v=3"></script>
+<script src="../shared/sfx.js?v=4"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
-<script src="../shared/config.js?v=3"></script>
-<script src="../shared/link.js?v=3"></script>
-<script src="../shared/room.js?v=3"></script>
-<script src="../shared/qr.js?v=3"></script>
-<script src="../shared/invite.js?v=3"></script>
+<script src="../shared/config.js?v=4"></script>
+<script src="../shared/link.js?v=4"></script>
+<script src="../shared/room.js?v=4"></script>
+<script src="../shared/qr.js?v=4"></script>
+<script src="../shared/invite.js?v=4"></script>
 <script src="rules.js"></script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
@@ -141,24 +141,34 @@ const $=id=>document.getElementById(id);
 const {N,MAXH,RACK,GOLD}=WT;
 const COLORS=['#ff7a59','#4cc9f0','#a7e05a','#c39bff'];
 let dictState='loading';
-fetch('words.txt').then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{WT.setDict(t);dictState='ready';ui()}).catch(()=>{dictState='failed';ui()});
+fetch('words.txt').then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{WT.setDict(t);dictState='ready';if(startWaits&&G&&G.phase==='lobby')room.act({k:'start'});ui()}).catch(()=>{dictState='failed';ui()});
 
 /* =================== HOST GAME =================== */
 let G=null,solo=false;
 function newGame(){G={phase:'lobby',players:[],bag:[],racks:{},B:WT.emptyBoard(),turn:0,scores:{},last:null,n:0,zero:0,final:null,first:0}}
 const curOf=()=>G.players[G.turn%G.players.length];
 function draw(id){const r=G.racks[id];while(r.length<RACK&&G.bag.length)r.push(G.bag.pop())}
+/* The host can start alone. The first friend to arrive starts a fresh game with them; later friends are
+   dealt in straight away with the lowest score, as long as there are letters left to deal. */
+const alone=()=>!!G&&G.phase!=='lobby'&&room.alone(G.players);
+function onPlayers(){if(!G||G.phase!=='play')return;const nw=room.newcomers(G.players);
+  if(alone()&&nw.length){begin();G.last.fresh=true;return}
+  for(const id of G.players.slice())if(room.gone(id)&&G.players.length>1){const c=G.turn%G.players.length,i=G.players.indexOf(id);G.bag.push(...G.racks[id]);delete G.racks[id];G.players.splice(i,1);G.turn=(i<c?c-1:c)%G.players.length}
+  for(const id of nw)if(G.players.length<4&&G.bag.length>=RACK){G.turn%=G.players.length;G.scores[id]=Math.min(...G.players.map(x=>G.scores[x]));G.racks[id]=[];draw(id);G.players.push(id)}
+  setTimeout(botTick,0)}
+let startWaits=false;
 function begin(){const ids=room.players.filter(p=>p.connected||p.bot).map(p=>p.id);
   G.players=ids;G.bag=WT.newBag();G.racks={};G.B=WT.emptyBoard();G.scores=Object.fromEntries(ids.map(i=>[i,0]));
   for(const id of ids){G.racks[id]=[];draw(id)}G.first=(G.first||0);G.turn=G.first%ids.length;G.first++;G.zero=0;G.final=null;G.phase='play';G.last={n:++G.n,kind:'start'}}
-function finish(outBy){const fin={};let gain=0;
+function finish(outBy){if(alone()){begin();return}
+  const fin={};let gain=0;
   for(const id of G.players){const left=G.racks[id].length;if(id!==outBy&&left){fin[id]=-left;G.scores[id]-=left;gain+=left}}
   if(outBy){fin[outBy]=gain;G.scores[outBy]+=gain}
   G.final={adj:fin,outBy:outBy||null};G.phase='over'}
 function nextTurn(){G.turn++;room.broadcast();botTick()}
 function onAction(pid,a){
   if(!G||!a)return;
-  if(a.k==='start'&&pid===room.me&&G.phase==='lobby'){if(dictState!=='ready')return;if(room.players.filter(p=>p.connected||p.bot).length<2)return;begin();room.broadcast();botTick();return}
+  if(a.k==='start'&&pid===room.me&&G.phase==='lobby'){if(dictState!=='ready'){startWaits=true;return}startWaits=false;begin();room.broadcast();botTick();return}
   if(a.k==='again'&&pid===room.me&&G.phase==='over'){begin();room.broadcast();botTick();return}
   if(G.phase!=='play')return;
   if(a.k==='skip'&&pid===room.me){const p=room.players.find(x=>x.id===curOf());if(p&&!p.connected&&!p.bot){G.last={n:++G.n,kind:'skip',by:p.id};G.zero++;nextTurn()}return}
@@ -185,7 +195,7 @@ function viewFor(pid){if(!G)return null;
   const players=ids.map((id,i)=>({id,name:P[id]?P[id].name:'Player',bot:!!(P[id]&&P[id].bot),connected:P[id]?P[id].connected:false,color:COLORS[i%4],
     score:G.scores[id]||0,count:(G.racks[id]||[]).length}));
   let winners=[];if(G.phase==='over'){const best=Math.max(...players.map(p=>p.score));winners=players.filter(p=>p.score===best).map(p=>p.id)}
-  return{phase:G.phase,me:pid,host:room.me,players,B:G.B,rack:(G.racks[pid]||[]).slice(),bag:G.bag.length,cur:G.phase==='play'?curOf():null,last:G.last,winners,final:G.final,dict:dictState}}
+  return{phase:G.phase,me:pid,host:room.me,players,B:G.B,rack:(G.racks[pid]||[]).slice(),bag:G.bag.length,cur:G.phase==='play'?curOf():null,last:G.last,winners,final:G.final,dict:dictState,warm:G.phase==='play'&&alone()}}
 let botT=null;
 function botTick(){clearTimeout(botT);if(!G||G.phase!=='play')return;const id=curOf(),p=room.players.find(x=>x.id===id);if(!p||!p.bot)return;
   botT=setTimeout(()=>{if(!G||G.phase!=='play'||curOf()!==id)return;const rack=G.racks[id];
@@ -195,8 +205,8 @@ function botTick(){clearTimeout(botT);if(!G||G.phase!=='play')return;const id=cu
     else onAction(id,{k:'pass'})},1700+Math.random()*900)}
 
 /* =================== ROOM =================== */
-const room=GameRoom({prefix:'towers-netspecs-',maxPlayers:4,onChange:()=>ui(),onAction,save:()=>G,load:g=>{G=g;setTimeout(botTick,1500)},viewFor,
-  canJoin:()=>!G||G.phase==='lobby',onEmit:d=>{if(d&&d.k==='reject'&&d.to===(room.view&&room.view.me)){waiting=false;say(d.err,'bad');SFX.play('buzz');ui()}}});
+const room=GameRoom({prefix:'towers-netspecs-',inviteAt:'top:calc(env(safe-area-inset-top) + 134px);left:12px;right:auto',maxPlayers:4,onChange:()=>ui(),onAction,save:()=>G,load:g=>{G=g;setTimeout(botTick,1500)},viewFor,
+  onPlayers:()=>onPlayers(),canJoin:()=>!G||G.phase==='lobby'||(G.phase==='play'&&(alone()||G.bag.length>=RACK)),playing:()=>!!G&&G.phase!=='lobby',onEmit:d=>{if(d&&d.k==='reject'&&d.to===(room.view&&room.view.me)){waiting=false;say(d.err,'bad');SFX.play('buzz');ui()}}});
 
 /* =================== 3D BOARD =================== */
 const canvas=$('scene');
@@ -379,7 +389,7 @@ function renderTurn(){const v=shown;if(!v||v.phase==='lobby')return;
     if(swapMode){main='Pick letters to swap';sub=v.bag+' letters left in the bag';
       acts.append(btn(marks.size?'Swap '+marks.size:'Swap',()=>{if(!marks.size)return;waiting=true;SFX.play('shuffle');room.act({k:'swap',ids:[...marks]});swapMode=false;marks.clear();renderTurn()},'',!marks.size||marks.size>v.bag),btn('Cancel',()=>{swapMode=false;marks.clear();renderTurn()},'ghost'))}
     else{const e=preview();
-      if(!pend.length){main='Your turn';sub=sel?'Tap a square for that letter':'Tap a letter, then a square. Or drag it on.'}
+      if(!pend.length){main='Your turn';sub=v.warm&&!solo?'Warm-up. The game starts fresh when a friend joins':sel?'Tap a square for that letter':'Tap a letter, then a square. Or drag it on.'}
       else if(e&&e.ok){main=e.score===null?'Ready to play':'Play for '+e.score+(e.score===1?' point':' points');sub=e.words?e.words.map(x=>x.w).join(' · ')+(e.bonus?' · +10 all seven!':''):'';st.className='good'}
       else{main='Not a play yet';sub=e.err;st.className='bad'}
       acts.append(btn(pend.length&&e&&e.ok&&e.score!==null?'Play · '+e.score:'Play',submit,'',!pend.length||(e&&!e.ok)));
@@ -395,7 +405,7 @@ let confirmPass=false;
 function submit(){const e=preview();if(!pend.length||(e&&!e.ok))return;waiting=true;room.act({k:'play',pl:pend.map(p=>({r:p.r,c:p.c,id:p.id}))});renderTurn()}
 function openMenu(){const wrap=document.createElement('div');wrap.className='row';
   wrap.append(btn(tilt>0.3?'Top-down view':'Tilted view',()=>{tilt=tilt>0.3?0.14:0.62;fit();$('sheet').hidden=true},'ghost'),btn('Look up a word',lookUp,'ghost'));
-  if(!solo)wrap.append(btn('Share link',share,'ghost'));wrap.append(btn('Leave game',leave,'ghost'));
+  if(!solo)wrap.append(btn('Invite',share,'ghost'));wrap.append(btn('Leave game',leave,'ghost'));
   sheet('Menu',[['On the board','1 point a tile, counted up every tower'],['Brass ×2 square','doubles a word'],['All 7 letters','+10']],wrap)}
 function ui(){const v=room.view;
   if(!v){if(room.active||!$('wait').hidden)showWait(null);return}
@@ -422,9 +432,9 @@ function showWait(v){
     if(room.isHost&&p.id!==room.me){const x=document.createElement('button');x.textContent='Remove';x.addEventListener('click',()=>room.removePlayer(p.id));li.append(x)}list.append(li)});
   const b=$('wBtns');b.innerHTML='';const n=v?room.here():0;
   if(!v)$('wNote').textContent=room.status||'Connecting…';
-  else if(room.isHost){$('wNote').textContent=room.status||(dictState==='loading'?'Loading the word list…':dictState==='failed'?'Couldn’t load the word list. Check your internet and reload.':n<2?'Waiting for players. Share the link, or add a computer.':n+' players ready.');
+  else if(room.isHost){$('wNote').textContent=room.status||(dictState==='loading'?'Loading the word list…':dictState==='failed'?'Couldn’t load the word list. Check your internet and reload.':n<2?'Start now and warm up, or add a computer.':n+' players ready. More can join after you start.');
     if(v.players.length<4)b.append(btn('Add computer',()=>room.addBot(['Wordsworth','Professor Tile','Spelling Bee','Auntie Vowel'].find(x=>!v.players.some(p=>p.name===x))||'Computer'),'ghost'));
-    b.append(btn('Start',()=>room.act({k:'start'}),'',n<2||dictState!=='ready'))}
+    }
   else $('wNote').textContent='You’re in! Waiting for the host to start…';
   b.append(btn('Leave',leave,'ghost'))}
 
@@ -441,7 +451,7 @@ $('join').addEventListener('click',()=>{const c=$('code').value.trim().toUpperCa
   if(needLib())return;solo=false;G=null;reset();room.join(c,nick());showWait(null)});
 $('code').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click()});
 function leave(){room.leave();G=null;clearTimeout(botT);reset();$('wait').hidden=true;$('hud').style.display='none';$('lobby').hidden=false;history.replaceState(null,'',location.pathname)}
-function share(){GN.share()}
+function share(){GN.invite()}
 $('share').addEventListener('click',share);
 $('copy').addEventListener('click',()=>navigator.clipboard.writeText(room.link()).then(()=>{$('copy').textContent='Copied!';setTimeout(()=>$('copy').textContent='Copy link',1500)},()=>{}));
 const q=new URLSearchParams(location.search).get('g');

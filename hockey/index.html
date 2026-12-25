@@ -62,7 +62,7 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px so
     <div class="or">solo</div>
     <div><div class="seg" id="diff"><button data-d="0" aria-pressed="false">Easy</button><button data-d="1" aria-pressed="true">Medium</button><button data-d="2" aria-pressed="false">Hard</button></div></div>
     <button class="btn ghost full" id="solo">Play the computer</button>
-    <p class="note" id="lobbyNote">Start a match and share the link. The game begins as soon as your friend joins. Works best when both phones have a good connection.</p>
+    <p class="note" id="lobbyNote">Start a match, invite your friend, then practice against the computer until they join. Works best when both phones have a good connection.</p>
   </div>
 </div>
 <div class="overlay" id="wait" hidden>
@@ -94,13 +94,13 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px so
 </div>
 <div id="big"></div>
 
-<script src="../shared/sfx.js?v=3"></script>
+<script src="../shared/sfx.js?v=4"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
-<script src="../shared/config.js?v=3"></script>
-<script src="../shared/link.js?v=3"></script>
-<script src="../shared/room.js?v=3"></script>
-<script src="../shared/qr.js?v=3"></script>
-<script src="../shared/invite.js?v=3"></script>
+<script src="../shared/config.js?v=4"></script>
+<script src="../shared/link.js?v=4"></script>
+<script src="../shared/room.js?v=4"></script>
+<script src="../shared/qr.js?v=4"></script>
+<script src="../shared/invite.js?v=4"></script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 const $=id=>document.getElementById(id);
@@ -108,7 +108,7 @@ const HW=.5,HL=.9,RP=.04,RM=.068,GW=.17,WIN=7,MAXP=5.2,MAXM=7;
 
 /* =================== SIMULATION (host or solo) =================== */
 // side 0 = south (host, +z end), side 1 = north (guest or computer, -z end)
-let S=null,solo=false,diff=1;
+let S=null,solo=false,diff=1,warm=false;   // warm: the host plays the computer until the friend is in
 function newMatch(){S={p:{x:0,z:.25,vx:0,vz:0},m:[{x:0,z:.7,vx:0,vz:0,tx:0,tz:.7},{x:0,z:-.7,vx:0,vz:0,tx:0,tz:-.7}],sc:[0,0],ph:'count',t:3,hits:0,goals:0,lastGoal:-1,w:-1}}
 function serve(toSide){S.p={x:0,z:toSide===0?.25:-.25,vx:0,vz:0}}
 const clampHalf=(side,x,z)=>[Math.max(-HW+RM,Math.min(HW-RM,x)),side===0?Math.max(RM*.6,Math.min(HL-RM,z)):Math.min(-RM*.6,Math.max(-HL+RM,z))];
@@ -147,14 +147,15 @@ function botThink(dt){
 
 /* =================== NETWORK =================== */
 let lastSnap=null,snapAt=0,pingMs=0,hitSeen=0,goalSeen=0,phSeen='';
-const room=GameRoom({prefix:'puck-netspecs-',maxPlayers:2,onChange:()=>onRoom(),
+const room=GameRoom({prefix:'puck-netspecs-',inviteAt:'top:calc(env(safe-area-inset-top) + 62px);right:10px',maxPlayers:2,onChange:()=>onRoom(),
   onAction:(pid,a)=>{if(!S||!a)return;
     if(a.k==='m'&&pid!==room.me){const[x,z]=clampHalf(1,+a.x||0,+a.z||0);S.m[1].tx=x;S.m[1].tz=z;if(a.t)S.lastPing=a.t}
+    if(a.k==='start'&&pid===room.me&&S.ph==='wait'){warm=true;newMatch();S.human1=false;room.broadcast();return}
     if(a.k==='again'&&S.ph==='over'){const h=S.human1;newMatch();S.human1=h}},
   save:()=>S,load:s=>{S=s;S.human1=false;if(S.ph!=='over')S.ph='wait'},
   onPlayers:()=>{if(!S)return;const g=room.players.find(p=>p.id!==room.me&&p.connected);S.human1=!!g;
-    if(room.players.length<2&&S.ph!=='wait'){newMatch();S.ph='wait';S.human1=false}      // they left for good: back to waiting for someone
-    if(g&&S.ph==='wait'){S.ph='count';S.t=3}},
+    if(room.players.length<2&&S.ph!=='wait'&&!warm){newMatch();S.ph='wait';S.human1=false}      // they left for good: back to waiting for someone
+    if(g&&(S.ph==='wait'||warm)){warm=false;newMatch();S.human1=true;big('Game on!',g.name+' is here','#2ef2ff')}},idle:()=>!!S&&S.ph==='wait',
   viewFor:pid=>({names:room.players.map(p=>[p.id,p.name])}),canJoin:()=>room.players.length<2,
   onEmit:d=>{if(room.isHost||!d||d.k!=='s')return;lastSnap=d;snapAt=performance.now();if(d.e)pingMs=Math.max(0,Date.now()-d.e)}});
 let emitAcc=0,sendAcc=0;
@@ -229,7 +230,7 @@ function loop(){const dt=Math.min(clock.getDelta(),.05);
   let st=null;   // what to draw: {px,pz,m0,m1,sc,ph,t,h,g,lg,w}
   if(S&&(room.isHost||solo)){
     if(myTarget){S.m[0].tx=myTarget[0];S.m[0].tz=myTarget[1]}
-    const paused=!solo&&!S.human1;acc+=dt;if(paused)acc=0;while(acc>=1/240){step(1/240);acc-=1/240}
+    const paused=!solo&&!S.human1&&!warm;acc+=dt;if(paused)acc=0;while(acc>=1/240){step(1/240);acc-=1/240}
     if(!solo)hostTick(dt);
     st={px:S.p.x,pz:S.p.z,m0:[S.m[0].x,S.m[0].z],m1:[S.m[1].x,S.m[1].z],sc:S.sc,ph:S.ph,t:S.t,h:S.hits,g:S.goals,lg:S.lastGoal,w:S.w}
   }else if(lastSnap){const a=lastSnap.a,age=Math.min(.12,(performance.now()-snapAt)/1000);
@@ -262,16 +263,16 @@ function hud(st){
     lastPh=st.ph}
 }
 function names(){const v=room.view;if(solo){$('nYou').textContent='You';$('nThem').textContent=['Easy','Medium','Hard'][diff]+' bot';return}
-  const other=room.players.find(p=>p.id!==room.me);$('nYou').textContent='You';$('nThem').textContent=other?other.name:'…'}
+  const other=room.players.find(p=>p.id!==room.me);$('nYou').textContent='You';$('nThem').textContent=other&&!warm?other.name:warm?'Practice':'…'}
 function onRoom(){
   if(solo)return;
   if(!room.active){return}
   const other=room.players.find(p=>p.id!==room.me);
   if(room.isHost){if(S&&S.ph==='wait'){showWait()}else{$('wait').hidden=true;$('hud').style.display='block'}
-    if(S&&S.ph!=='wait'&&!S.human1&&other&&!other.connected){$('acts').innerHTML='';big('Paused','Waiting for '+other.name+' to reconnect','#ffffff')}}
+    if(S&&S.ph!=='wait'&&!S.human1&&!warm&&other&&!other.connected){$('acts').innerHTML='';big('Paused','Waiting for '+other.name+' to reconnect','#ffffff')}}
   else{if(!room.view){showWait();$('wNote').textContent=room.status||'Connecting…'}else{$('wait').hidden=true;$('hud').style.display='block'}}
   names()}
-function showWait(){$('lobby').hidden=true;$('hud').style.display='none';$('wait').hidden=false;$('wCode').textContent=room.code;$('wNote').textContent=room.status||(room.isHost?'Waiting for your opponent — share the link. The match starts when they join.':'Connecting…')}
+function showWait(){$('lobby').hidden=true;$('hud').style.display='none';$('wait').hidden=false;$('wCode').textContent=room.code;$('wNote').textContent=room.status||(room.isHost?'Start now to practice against the computer. The match starts when your friend joins.':'Connecting…')}
 
 /* =================== LOBBY =================== */
 $('nick').value=(()=>{try{return localStorage.getItem('gn-name')||''}catch(e){return''}})();
@@ -279,13 +280,13 @@ const nick=()=>{const n=$('nick').value.trim().slice(0,16);try{localStorage.setI
 for(const b of $('diff').children)b.addEventListener('click',()=>{diff=+b.dataset.d;for(const x of $('diff').children)x.setAttribute('aria-pressed',x===b)});
 function needLib(){if(room.ready())return false;$('lobbyNote').textContent='Couldn’t load the connection library. Check your internet and reload.';return true}
 function startLocal(side){mySide=side;fit();sideColors();lastSnap=null;hitSeen=0;goalSeen=0;lastPh='';myTarget=null;smoothP.set(0,0,0)}
-$('create').addEventListener('click',()=>{if(needLib())return;solo=false;audioOn();newMatch();S.ph='wait';S.human1=false;startLocal(0);room.host(nick());showWait()});
+$('create').addEventListener('click',()=>{if(needLib())return;solo=false;warm=false;audioOn();newMatch();S.ph='wait';S.human1=false;startLocal(0);room.host(nick());showWait()});
 $('join').addEventListener('click',()=>{const c=$('code').value.trim().toUpperCase();
   if(!/^[A-Z0-9]{4}$/.test(c)){$('lobbyNote').textContent='Enter the 4-letter code from your friend’s screen.';return}
   if(needLib())return;solo=false;audioOn();S=null;startLocal(1);room.join(c,nick());showWait()});
 $('code').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click()});
 $('solo').addEventListener('click',()=>{solo=true;audioOn();newMatch();S.human1=false;startLocal(0);$('lobby').hidden=true;$('hud').style.display='block';names()});
-function leave(){if(!solo)room.leave();S=null;solo=false;lastSnap=null;$('wait').hidden=true;$('hud').style.display='none';$('acts').innerHTML='';$('lobby').hidden=false;history.replaceState(null,'',location.pathname);
+function leave(){warm=false;if(!solo)room.leave();S=null;solo=false;lastSnap=null;$('wait').hidden=true;$('hud').style.display='none';$('acts').innerHTML='';$('lobby').hidden=false;history.replaceState(null,'',location.pathname);
   puck.position.set(0,.006,.25);mallets[0].position.set(0,0,.7);mallets[1].position.set(0,0,-.7)}
 $('wLeave').addEventListener('click',leave);$('quit').addEventListener('click',leave);
 $('share').addEventListener('click',()=>GN.share());

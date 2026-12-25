@@ -65,7 +65,7 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1.5px 
     </div>
     <div class="or">no internet?</div>
     <button class="btn ghost full" id="local">Pass and play on one phone</button>
-    <p class="note" id="lobbyNote">Start a game, then tap <b>Share link</b> and send it to your friend. Opening the link drops them straight into your game.</p>
+    <p class="note" id="lobbyNote">Start a game, invite your friend, then tap Start now. You can make your first move before they’re in.</p>
   </section>
 
 <style>
@@ -121,13 +121,13 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1.5px 
   </section>
 </div>
 
-<script src="../shared/sfx.js?v=3"></script>
+<script src="../shared/sfx.js?v=4"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
-<script src="../shared/config.js?v=3"></script>
-<script src="../shared/link.js?v=3"></script>
-<script src="../shared/net.js?v=3"></script>
-<script src="../shared/qr.js?v=3"></script>
-<script src="../shared/invite.js?v=3"></script>
+<script src="../shared/config.js?v=4"></script>
+<script src="../shared/link.js?v=4"></script>
+<script src="../shared/net.js?v=4"></script>
+<script src="../shared/qr.js?v=4"></script>
+<script src="../shared/invite.js?v=4"></script>
 <script>
 {
 const COLS=7,ROWS=6,$=id=>document.getElementById(id);
@@ -186,7 +186,8 @@ function render(){
   $('pR').classList.toggle('on',!over&&s.next==='red');$('pY').classList.toggle('on',!over&&s.next==='yellow');
   const nm=c=>(c==='red'?nR:nY).replace(' (you)','');
   let msg;
-  if(mode==='online'&&!net.connected())msg=net.status||(net.isHost?'Share the link, then come back here and keep this screen open':'Connecting to your friend…');
+  if(mode==='online'&&!net.open())msg=net.status||'Connecting to your friend…';
+  else if(mode==='online'&&!net.connected()&&!s.winner&&!s.draw&&s.next!==mySeat())msg=net.waitText();
   else if(s.winner)msg=mode==='online'?(s.winner===mySeat()?'You win! 🎉':nm(s.winner)+' wins'):nm(s.winner)+' wins! 🎉';
   else if(s.draw)msg='Board full — it’s a draw';
   else if(mode==='online')msg=s.next===mySeat()?'Your turn — tap a column':nm(s.next)+' is thinking…';
@@ -195,7 +196,7 @@ function render(){
   if(mode==='online'){$('codeShow').textContent=net.code;$('codebox').hidden=false;$('conn').classList.toggle('off',!net.connected())}
   BOARD.dataset.live=canMove(s)?'1':'';
 }
-function canMove(s){if(s.winner||s.draw)return false;if(mode==='local')return true;return net.connected()&&s.next===mySeat()}
+function canMove(s){if(s.winner||s.draw)return false;if(mode==='local')return true;return net.open()&&s.next===mySeat()}
 function commit(ns){if(mode==='online')net.push(ns);else{local=ns;render()}}
 
 BOARD.addEventListener('click',e=>{
