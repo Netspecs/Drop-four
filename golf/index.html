@@ -67,7 +67,7 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1.5px 
       <div class="row"><input id="code" maxlength="4" placeholder="4 letters" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:4px"><button class="btn" id="join">Join</button></div></div>
     <div class="or">on this phone</div>
     <div class="row"><button class="btn ghost" style="flex:1" id="practice">Practice</button><button class="btn ghost" style="flex:1" id="solo">Vs computer</button></div>
-    <p class="note" id="lobbyNote">Start a game, share the link, then tap Start when everyone’s in. 2 to 4 players.</p>
+    <p class="note" id="lobbyNote">Start a game, invite people, then tap Start now and warm up. Friends drop in as they arrive. 2 to 4 players.</p>
   </div>
 </div>
 <div class="overlay" id="wait" hidden>
@@ -120,13 +120,13 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1.5px 
 <div id="flash"></div>
 <div id="sheet"><div class="panel stack"><b style="font-size:20px">Scorecard</b><div class="card" id="card"></div><button class="btn ghost full" id="sheetClose">Close</button></div></div>
 
-<script src="../shared/sfx.js?v=3"></script>
+<script src="../shared/sfx.js?v=4"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
-<script src="../shared/config.js?v=3"></script>
-<script src="../shared/link.js?v=3"></script>
-<script src="../shared/room.js?v=3"></script>
-<script src="../shared/qr.js?v=3"></script>
-<script src="../shared/invite.js?v=3"></script>
+<script src="../shared/config.js?v=4"></script>
+<script src="../shared/link.js?v=4"></script>
+<script src="../shared/room.js?v=4"></script>
+<script src="../shared/qr.js?v=4"></script>
+<script src="../shared/invite.js?v=4"></script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import { HOLES, simulate, heightAt, segments, botShot, inPoly, R, CUP_R, WALL_T, MAX_STROKES } from './sim.js';
@@ -188,7 +188,7 @@ function botTick(){clearTimeout(botT);if(!G||G.phase!=='play')return;const p=roo
   botT=setTimeout(()=>{if(!G||G.phase!=='play'||G.cur!==p.id)return;const s=botShot(HOLES[G.hole],G.balls[p.id],0.4);onAction(p.id,{k:'putt',a:s.a,p:s.p})},wait)}
 
 /* =================== ROOM =================== */
-const room=GameRoom({prefix:'golf-netspecs-',maxPlayers:4,onChange:()=>ui(),onAction,save:()=>G,load:g=>{G=g;setTimeout(botTick,1500)},viewFor,
+const room=GameRoom({prefix:'golf-netspecs-',ownInvite:true,maxPlayers:4,onChange:()=>ui(),onAction,save:()=>G,load:g=>{G=g;setTimeout(botTick,1500)},viewFor,
   onPlayers:()=>onPlayers(),canJoin:()=>!G||G.phase!=='over',playing:()=>!!G&&G.phase!=='lobby',onEmit:d=>{if(d&&d.k==='roll')startReplay(d)}});
 
 /* =================== 3D COURSE =================== */
@@ -407,7 +407,7 @@ function openCard(){const v=shown;if(!v)return;const esc=s=>String(s).replace(/[
     if(n===undefined||(!done&&!n))return'<td>&nbsp;</td>';return`<td class="${done?(n<x.par?'u':n>x.par?'o':''):''}">${n}${done?'':'…'}</td>`}).join('')+`<td class="tot">${total(p)}</td></tr>`}
   $('card').innerHTML=h+'</table>';$('sheet').style.display='grid'}
 $('sheetClose').addEventListener('click',()=>$('sheet').style.display='none');
-function openMenu(){const acts=$('acts');acts.innerHTML='';acts.append(btn('Scorecard',openCard,'ghost'));if(!solo)acts.append(btn('Share link',share,'ghost'));acts.append(btn('Leave',leave,'ghost'),btn('Close',()=>ui(),'ghost'))}
+function openMenu(){const acts=$('acts');acts.innerHTML='';acts.append(btn('Scorecard',openCard,'ghost'));if(!solo)acts.append(btn('Invite',share,'ghost'));acts.append(btn('Leave',leave,'ghost'),btn('Close',()=>ui(),'ghost'))}
 function showWait(v){
   $('lobby').hidden=true;$('hud').style.display='none';$('wait').hidden=false;$('wCode').textContent=room.code;
   const list=$('plist');list.innerHTML='';
@@ -438,7 +438,7 @@ $('join').addEventListener('click',()=>{const c=$('code').value.trim().toUpperCa
   if(needLib())return;solo=practice=false;G=null;reset();room.join(c,nick());showWait(null)});
 $('code').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click()});
 function leave(){room.leave();G=null;clearTimeout(botT);reset();$('wait').hidden=true;$('hud').style.display='none';$('sheet').style.display='none';$('lobby').hidden=false;history.replaceState(null,'',location.pathname)}
-function share(){GN.share()}
+function share(){GN.invite()}
 $('share').addEventListener('click',share);
 $('copy').addEventListener('click',()=>navigator.clipboard.writeText(room.link()).then(()=>{$('copy').textContent='Copied!';setTimeout(()=>$('copy').textContent='Copy link',1500)},()=>{}));
 const q=new URLSearchParams(location.search).get('g');

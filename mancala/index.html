@@ -60,7 +60,7 @@ input{width:100%;min-height:50px;padding:0 14px;border-radius:12px;border:2px so
     </div>
     <div class="or">on this phone</div>
     <div class="two"><button class="btn ghost" id="local">Pass and play</button><button class="btn ghost" id="solo">Vs computer</button></div>
-    <p class="note" id="lobbyNote">Start a game, then tap <b>Share link</b> and send it to your friend.</p>
+    <p class="note" id="lobbyNote">Start a game, invite your friend, then tap Start now. You can make your first move before they’re in.</p>
   </section>
 
 <style>
@@ -141,13 +141,13 @@ input{width:100%;min-height:50px;padding:0 14px;border-radius:12px;border:2px so
   </section>
 </div>
 
-<script src="../shared/sfx.js?v=3"></script>
+<script src="../shared/sfx.js?v=4"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
-<script src="../shared/config.js?v=3"></script>
-<script src="../shared/link.js?v=3"></script>
-<script src="../shared/net.js?v=3"></script>
-<script src="../shared/qr.js?v=3"></script>
-<script src="../shared/invite.js?v=3"></script>
+<script src="../shared/config.js?v=4"></script>
+<script src="../shared/link.js?v=4"></script>
+<script src="../shared/net.js?v=4"></script>
+<script src="../shared/qr.js?v=4"></script>
+<script src="../shared/invite.js?v=4"></script>
 <script src="rules.js"></script>
 <script>
 {
@@ -213,7 +213,7 @@ function render(){
   if(!mode)return;
   layout();
   const s=st(),r=M.replay(s.moves,first(s.g)),N=names(),nm=p=>N[p].replace(' (you)','');
-  const online=mode==='online',conn=!online||net.connected(),me=mySeat();
+  const online=mode==='online',conn=!online||net.open(),me=mySeat();
   // scoring
   const key=(online?net.code:mode)+':'+s.g;
   if(r.over&&!counted.has(key)){counted.add(key);if(r.winner>=0)wins[r.winner]++}
@@ -235,7 +235,8 @@ function render(){
   for(let k=0;k<6;k++){const el=cells[M.pitIdx(1-r.turn,k)];el.classList.remove('can');el.disabled=true}
 
   let msg;
-  if(online&&!net.connected())msg=net.status||(net.isHost?'Share the link, then come back here and keep this screen open':'Connecting to your friend…');
+  if(online&&!net.open())msg=net.status||'Connecting to your friend…';
+  else if(online&&!net.connected()&&!r.over&&r.turn!==me)msg=net.waitText();
   else if(r.over){const a=r.b[6],b=r.b[13];
     if(r.winner<0)msg='It’s a tie, '+a+' to '+b;
     else if(online)msg=(r.winner===me?'You win ':nm(r.winner)+' wins ')+Math.max(a,b)+' to '+Math.min(a,b)+(r.winner===me?'! 🎉':'');
@@ -271,7 +272,7 @@ function commit(ns){if(mode==='online')net.push(ns);else{local=ns;render()}}
 $('board').addEventListener('click',e=>{const el=e.target.closest('.pit');if(!el||el.disabled||anim)return;
   const i=+el.dataset.i,s=st(),r=M.replay(s.moves,first(s.g));if(r.over)return;
   const p=i<=5?0:1,k=p===0?i:i-7;if(p!==r.turn||!r.b[i])return;
-  if(mode==='online'&&(!net.connected()||mySeat()!==r.turn))return;
+  if(mode==='online'&&(!net.open()||mySeat()!==r.turn))return;
   if(mode==='solo'&&r.turn!==0)return;
   SFX.play('click');commit({g:s.g,moves:[...s.moves,k]})});
 $('again').addEventListener('click',()=>{SFX.play('click');shownN=0;commit({g:st().g+1,moves:[]})});

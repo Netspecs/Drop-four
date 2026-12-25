@@ -69,7 +69,7 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px so
       <div class="row"><input id="code" maxlength="4" placeholder="4 letters" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:4px"><button class="btn" id="join">Join</button></div></div>
     <div class="or">solo</div>
     <button class="btn ghost full" id="solo">Play against 3 computers</button>
-    <p class="note" id="lobbyNote">Start a table, share the link with everyone, then tap Start when they’ve joined. You can fill empty seats with computer players.</p>
+    <p class="note" id="lobbyNote">Start a table, invite people, then tap Start now. Friends are dealt in as they arrive. You can fill empty seats with computer players.</p>
   </div>
 </div>
 <div id="wait">
@@ -123,19 +123,19 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px so
   <button class="btn ghost full" id="pickCancel" style="margin-top:12px">Cancel</button></div></div>
 <div id="menu"><div class="panel stack"><b style="font-size:20px">Menu</b>
   <p class="note" id="menuCode"></p>
-  <button class="btn full" id="mShare">Share link</button>
+  <button class="btn full" id="mShare">Invite</button>
   <button class="btn ghost full" id="mRules">How to play</button>
   <div id="rules" class="note" hidden>Match the top card by colour or symbol. <b>Skip</b> skips the next player, <b>Reverse</b> flips direction (with 2 players it acts like Skip), <b>+2</b> makes the next player draw 2 and lose their turn. <b>Wild</b> lets you pick the colour; <b>Wild +4</b> also makes the next player draw 4. Can’t play? Draw one card; if it fits you may play it. When you’re down to two cards, tap <b>Last card!</b> before playing — if you forget, anyone can tap <b>Catch!</b> and you draw 2.</div>
   <button class="btn ghost full" id="mLeave">Leave table</button>
   <button class="btn ghost full" id="mClose">Close</button></div></div>
 
-<script src="../shared/sfx.js?v=3"></script>
+<script src="../shared/sfx.js?v=4"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
-<script src="../shared/config.js?v=3"></script>
-<script src="../shared/link.js?v=3"></script>
-<script src="../shared/room.js?v=3"></script>
-<script src="../shared/qr.js?v=3"></script>
-<script src="../shared/invite.js?v=3"></script>
+<script src="../shared/config.js?v=4"></script>
+<script src="../shared/link.js?v=4"></script>
+<script src="../shared/room.js?v=4"></script>
+<script src="../shared/qr.js?v=4"></script>
+<script src="../shared/invite.js?v=4"></script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 const $=id=>document.getElementById(id);
@@ -152,6 +152,15 @@ const wild=c=>c.v==='W'||c.v==='W4';
 const playable=(card,top,color)=>wild(card)||card.c===color||card.v===top.v;
 let G=null;
 function newTable(){G={phase:'lobby',round:0,seats:[],hands:{},draw:[],discard:[],color:null,dir:1,turn:0,drew:null,called:{},vulnerable:null,winner:null,last:null,n:0,wins:{}}}
+/* The host can start alone. The first friend to arrive gets a fresh deal; later friends are dealt seven cards and join the circle. */
+const alone=()=>!!G&&G.phase!=='lobby'&&room.alone(G.seats);
+function onPlayers(){if(!G||G.phase!=='play')return;const nw=room.newcomers(G.seats);
+  if(alone()&&nw.length){deal();return}
+  for(const id of G.seats.slice())if(room.gone(id)&&G.seats.length>1){const i=G.seats.indexOf(id),mine=i===G.turn;
+    G.draw.unshift(...(G.hands[id]||[]));delete G.hands[id];G.seats.splice(i,1);if(G.vulnerable===id)G.vulnerable=null;if(mine)G.drew=null;
+    if(i<G.turn||(mine&&G.dir<0))G.turn--;G.turn=(G.turn+G.seats.length)%G.seats.length}
+  for(const id of nw)if(G.seats.length<6){G.seats.push(id);G.hands[id]=[];drawCards(id,7);G.last={n:++G.n,kind:'joined',by:id}}
+  setTimeout(bots,0)}
 function deal(){
   G.seats=room.players.filter(p=>p.connected||p.bot).map(p=>p.id).slice(0,6);
   G.draw=makeDeck();G.discard=[];G.hands={};G.called={};G.vulnerable=null;G.winner=null;G.drew=null;G.dir=1;
@@ -165,7 +174,8 @@ const step=(k=1)=>{const n=G.seats.length;return((G.turn+G.dir*k)%n+n)%n};
 const curId=()=>G.seats[G.turn];
 function onAction(pid,a){
   if(!G||!a)return;
-  if(a.k==='start'&&pid===room.me&&G.phase==='lobby'){if(room.players.filter(p=>p.connected||p.bot).length<2)return;deal()}
+  if(a.k==='start'&&pid===room.me&&G.phase==='lobby'){if(room.players.filter(p=>p.connected||p.bot).length<1)return;deal()}
+  else if(a.k==='skip'&&G.phase==='play'&&pid===room.me){const p=room.players.find(x=>x.id===curId());if(!p||p.connected||p.bot)return;G.drew=null;G.last={n:++G.n,kind:'pass',by:curId()};G.turn=step(1)}
   else if(a.k==='again'&&G.phase==='over'&&pid===room.me){G.round++;deal()}
   else if(a.k==='catch'&&G.phase==='play'&&G.vulnerable&&G.vulnerable!==pid&&G.seats.includes(pid)){
     const v=G.vulnerable;drawCards(v,2);G.vulnerable=null;G.last={n:++G.n,kind:'catch',by:pid,target:v}}
@@ -185,6 +195,7 @@ function onAction(pid,a){
       let target=null,drawN=0;
       if(hand.length===1&&!G.called[pid])G.vulnerable=pid;
       G.called[pid]=false;
+      if(!hand.length&&alone()){deal();room.broadcast();return}
       if(!hand.length){G.phase='over';G.winner=pid;G.wins[pid]=(G.wins[pid]||0)+1;G.last={n:++G.n,kind:'play',by:pid,card:placed};room.broadcast();return}
       if(card.v==='R'){G.dir*=-1;if(G.seats.length===2){G.turn=step(2)}else G.turn=step(1)}
       else if(card.v==='S'){target=G.seats[step(1)];G.turn=step(2)}
@@ -207,7 +218,7 @@ function viewFor(pid){
   const seats=(G.phase==='lobby'?room.players.map(p=>p.id):G.seats).map(id=>({id,name:names[id]?names[id].name:'Player',bot:!!(names[id]&&names[id].bot),connected:names[id]?names[id].connected:false,count:(G.hands[id]||[]).length,wins:G.wins[id]||0}));
   const top=G.discard[G.discard.length-1]||null;
   return{phase:G.phase,round:G.round,me:pid,host:room.me,seats,hand:(G.hands[pid]||[]).slice(),top,color:G.color,dir:G.dir,turn:G.phase==='play'?curId():null,
-    drew:curId()===pid?G.drew:null,called:!!G.called[pid],vulnerable:G.vulnerable,winner:G.winner,last:G.last,drawLeft:G.draw.length};
+    drew:curId()===pid?G.drew:null,called:!!G.called[pid],vulnerable:G.vulnerable,winner:G.winner,last:G.last,drawLeft:G.draw.length,warm:G.phase==='play'&&alone()};
 }
 /* computer players */
 let botT=null,catchT=null;
@@ -231,8 +242,8 @@ function bots(){
     onAction(id,{k:'play',id:card.id,color});
   },900+Math.random()*700);
 }
-const room=GameRoom({prefix:'clash-netspecs-',maxPlayers:6,onChange:()=>ui(),onAction,save:()=>G,load:g=>{G=g;setTimeout(bots,1500)},viewFor,
-  onPlayers:()=>{if(G&&G.phase==='play'){/* a player dropped or came back */}},canJoin:()=>!G||G.phase==='lobby'});
+const room=GameRoom({prefix:'clash-netspecs-',inviteAt:'top:calc(env(safe-area-inset-top) + 112px);right:10px',maxPlayers:6,onChange:()=>ui(),onAction,save:()=>G,load:g=>{G=g;setTimeout(bots,1500)},viewFor,
+  onPlayers:()=>onPlayers(),canJoin:()=>!G||G.phase!=='over',playing:()=>!!G&&G.phase!=='lobby'});
 
 /* =================== CARD ART =================== */
 const art={};
@@ -375,6 +386,7 @@ function ui(){
         if(L.drawN){const to=seatVec(L.target);for(let i=0;i<L.drawN;i++)setTimeout(()=>flyCard(null,new THREE.Vector3(-1.3,0,0),L.target===v.me?new THREE.Vector3(0,0,RZ+1):to,0),400+i*120)}}
       else if(L.kind==='draw'){SFX.play('draw');flyCard(null,new THREE.Vector3(-1.3,0,0),L.by===v.me?new THREE.Vector3(0,0,RZ+1):seatVec(L.by),0)}
       else if(L.kind==='catch'){SFX.play('buzz');flash('Caught!',nameOf(v,L.target)+(L.target===v.me?' draw 2':' draws 2'),'#ff6b6b');for(let i=0;i<2;i++)setTimeout(()=>flyCard(null,new THREE.Vector3(-1.3,0,0),L.target===v.me?new THREE.Vector3(0,0,RZ+1):seatVec(L.target),0),i*140)}
+      else if(L.kind==='joined'){SFX.play('ding');flash(L.by===v.me?'You’re in!':nameOf(v,L.by)+' joined',null,'#ffd166')}
       else if(L.kind==='last'){SFX.play('ding');flash('Last card!',nameOf(v,L.by),'#ffd166')}
       if(L.kind!=='play')drawPile(v);
     } else drawPile(v);
@@ -388,6 +400,7 @@ function ui(){
   let msg;
   if(room.status&&!room.isHost)msg=room.status;
   else if(v.phase==='over')msg=v.winner===v.me?'You win this round!':nameOf(v,v.winner)+' wins this round';
+  else if(me&&v.warm&&!solo)msg='Warm-up until a friend joins. Your turn';
   else if(me)msg=v.drew!==null?'You drew a card that fits — play it or pass':'Your turn';
   else msg=(cur?cur.name:'…')+(cur&&!cur.connected&&!cur.bot?' disconnected — waiting…':'’s turn');
   st.append(msg);
@@ -403,6 +416,7 @@ function ui(){
   // actions
   const acts=$('acts');acts.innerHTML='';
   if(v.phase==='play'){
+    if(room.isHost&&cur&&!cur.connected&&!cur.bot)acts.append(btn('Skip '+cur.name,()=>room.act({k:'skip'}),'ghost'));
     if(v.vulnerable&&v.vulnerable!==v.me)acts.append(btn('Catch '+nameOf(v,v.vulnerable)+'!',()=>room.act({k:'catch'}),'hot'));
     if(v.vulnerable===v.me&&v.hand.length===1)acts.append(btn('Last card!',()=>room.act({k:'last'}),'hot'));
     if(me&&v.hand.length===2&&!v.called)acts.append(btn('Last card!',()=>room.act({k:'last'}),v.hand.some(c=>playable(c,v.top,v.color))?'hot':'ghost'));
@@ -423,7 +437,7 @@ function showWait(v){
     list.append(li)});
   const n=v?room.here():0,b=$('wBtns');b.innerHTML='';
   if(!v){$('wNote').textContent=room.status||'Connecting…';b.append(btn('Leave',leave,'ghost'));return}
-  if(room.isHost){$('wNote').textContent=room.status||(n<2?'Waiting for players — share the link, or add a computer player.':n+' players at the table. Start when everyone is here.');
+  if(room.isHost){$('wNote').textContent=room.status||(n<2?'Start now and warm up, or add a computer player.':n+' players at the table. More can join after you start.');
     if(v.seats.length<6)b.append(btn('Add computer',()=>room.addBot(['Robo Rita','Captain Byte','Sir Shuffles','Dot Matrix','Ace Bot'][Math.floor(Math.random()*5)]),'ghost'));
     }
   else $('wNote').textContent=room.status||'You’re in! Waiting for the host to start…';
@@ -445,7 +459,7 @@ for(const b of document.querySelectorAll('.swatches button'))b.addEventListener(
 $('pickCancel').addEventListener('click',()=>{$('picker').style.display='none';pending=null});
 function leave(){room.leave();G=null;lastN=0;clearTimeout(botT);clearTimeout(catchT);$('wait').style.display='none';$('hud').style.display='none';$('menu').style.display='none';$('lobby').style.display='grid';$('seats').innerHTML='';
   while(seatG.children.length)seatG.remove(seatG.children[0]);while(pileG.children.length)pileG.remove(pileG.children[0]);history.replaceState(null,'',location.pathname)}
-const share=()=>GN.share();
+const share=()=>GN.invite();
 $('share').addEventListener('click',share);$('mShare').addEventListener('click',share);
 $('copy').addEventListener('click',()=>navigator.clipboard.writeText(room.link()).then(()=>{$('copy').textContent='Copied!';setTimeout(()=>$('copy').textContent='Copy link',1500)},()=>{}));
 $('menuBtn').addEventListener('click',()=>{$('menuCode').textContent=solo?'Solo game':'Table code '+room.code;$('mShare').hidden=solo;$('menu').style.display='grid'});

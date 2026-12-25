@@ -117,13 +117,13 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1.5px 
 </div>
 <div id="flash"></div>
 
-<script src="../shared/sfx.js?v=3"></script>
+<script src="../shared/sfx.js?v=4"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
-<script src="../shared/config.js?v=3"></script>
-<script src="../shared/link.js?v=3"></script>
-<script src="../shared/room.js?v=3"></script>
-<script src="../shared/qr.js?v=3"></script>
-<script src="../shared/invite.js?v=3"></script>
+<script src="../shared/config.js?v=4"></script>
+<script src="../shared/link.js?v=4"></script>
+<script src="../shared/room.js?v=4"></script>
+<script src="../shared/qr.js?v=4"></script>
+<script src="../shared/invite.js?v=4"></script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import { simulate, botThrow, pointsFor, W, L, FRONT_H, BACK_H, Z_FRONT, SIN, COS, HOLE_S, HOLE_R, toWorld, surfY } from './sim.js';
@@ -191,7 +191,7 @@ function botTick(){clearTimeout(botT);if(!G||G.phase!=='play')return;const id=cu
     const s=botThrow(G.bags,nextBid(id),b=>ownerOf(b)===id,0.5);onAction(id,{k:'toss',a:s.a,p:s.p})},wait)}
 
 /* =================== ROOM =================== */
-const room=GameRoom({prefix:'toss-netspecs-',maxPlayers:4,onChange:()=>ui(),onAction,save:()=>G,load:g=>{G=g;setTimeout(botTick,1500)},viewFor,
+const room=GameRoom({prefix:'toss-netspecs-',ownInvite:true,maxPlayers:4,onChange:()=>ui(),onAction,save:()=>G,load:g=>{G=g;setTimeout(botTick,1500)},viewFor,
   onPlayers:()=>onPlayers(),canJoin:()=>!G||G.phase!=='over',playing:()=>!!G&&G.phase!=='lobby',onEmit:d=>{if(d&&d.k==='toss')startReplay(d)}});
 
 /* =================== 3D YARD =================== */
@@ -376,10 +376,10 @@ function renderHud(v,pausing){
       const mb=$('meterLast');if(lastP!==null){mb.style.display='block';mb.style.left=(lastP*100)+'%'}else mb.style.display='none';
       const key=v.round+':'+curP.left;if(lastTurn!==key&&v.players.length>1)SFX.play('go');lastTurn=key}
     if(room.isHost&&curP&&!curP.connected&&!curP.bot)acts.append(btn('Skip '+curP.name,()=>room.act({k:'skip'}),'ghost'));
-    if(v.warm&&!solo)acts.append(btn('Invite someone',share));acts.append(btn('Menu',openMenu,'ghost'))}
+    if(v.warm&&!solo)acts.append(btn('Invite',share));acts.append(btn('Menu',openMenu,'ghost'))}
   st.append(main);if(sub){const s=document.createElement('small');s.textContent=sub;st.append(s)}
 }
-function openMenu(){const acts=$('acts');acts.innerHTML='';if(!solo)acts.append(btn('Share link',share,'ghost'));acts.append(btn('Leave',leave,'ghost'),btn('Close',()=>ui(),'ghost'))}
+function openMenu(){const acts=$('acts');acts.innerHTML='';if(!solo)acts.append(btn('Invite',share,'ghost'));acts.append(btn('Leave',leave,'ghost'),btn('Close',()=>ui(),'ghost'))}
 function showWait(v){
   $('lobby').hidden=true;$('hud').style.display='none';$('wait').hidden=false;$('wCode').textContent=room.code;
   const list=$('plist');list.innerHTML='';
@@ -410,7 +410,7 @@ $('join').addEventListener('click',()=>{const c=$('code').value.trim().toUpperCa
   if(needLib())return;solo=practice=false;G=null;reset();room.join(c,nick());showWait(null)});
 $('code').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click()});
 function leave(){room.leave();G=null;clearTimeout(botT);reset();$('wait').hidden=true;$('hud').style.display='none';$('lobby').hidden=false;history.replaceState(null,'',location.pathname)}
-function share(){GN.share()}
+function share(){GN.invite()}
 $('share').addEventListener('click',share);
 $('copy').addEventListener('click',()=>navigator.clipboard.writeText(room.link()).then(()=>{$('copy').textContent='Copied!';setTimeout(()=>$('copy').textContent='Copy link',1500)},()=>{}));
 const q=new URLSearchParams(location.search).get('g');

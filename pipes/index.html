@@ -106,13 +106,13 @@ svg#board{display:block;width:100%;height:auto;touch-action:manipulation;-webkit
   </section>
 </div>
 
-<script src="../shared/sfx.js?v=3"></script>
+<script src="../shared/sfx.js?v=4"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
-<script src="../shared/config.js?v=3"></script>
-<script src="../shared/link.js?v=3"></script>
-<script src="../shared/room.js?v=3"></script>
-<script src="../shared/qr.js?v=3"></script>
-<script src="../shared/invite.js?v=3"></script>
+<script src="../shared/config.js?v=4"></script>
+<script src="../shared/link.js?v=4"></script>
+<script src="../shared/room.js?v=4"></script>
+<script src="../shared/qr.js?v=4"></script>
+<script src="../shared/invite.js?v=4"></script>
 <script>
 {
 const $=id=>document.getElementById(id),SVG=$('board');
@@ -158,17 +158,20 @@ function flow(p,rot){
 /* ---------- host game ---------- */
 let wetCount=0,lastSound='',G=null,puz=null,mine=null,spinDeg=[],lastSeed=null,soloStart=0,soloTimer=null;
 function newMatch(){G={phase:'lobby',round:0,seed:0,wins:{},prog:{},roundWinner:null,winner:null,count:0}}
-function startRound(){G.seed=Math.floor(Math.random()*2**31);G.prog={};G.roundWinner=null;G.phase='count';room.broadcast();
-  setTimeout(()=>{if(G&&G.phase==='count'){G.phase='play';room.broadcast()}},2600)}
+/* The host can start alone. The first friend to arrive starts the match from zero; later ones drop into the race. */
+const alone=()=>!solo&&!room.players.some(p=>p.id!==room.me&&!p.left);
+function onPlayers(){if(!G||solo||G.phase==='lobby'||!G.warm||!room.players.some(p=>p.id!==room.me&&p.connected))return;G.wins={};G.round=0;G.winner=null;startRound()}
+function startRound(){G.warm=alone();const s=G.seed=Math.floor(Math.random()*2**31);G.prog={};G.roundWinner=null;G.phase='count';room.broadcast();
+  setTimeout(()=>{if(G&&G.phase==='count'&&G.seed===s){G.phase='play';room.broadcast()}},2600)}
 function onAction(pid,a){
   if(!G||!a)return;
-  if(a.k==='start'&&pid===room.me&&G.phase==='lobby'){if(room.players.filter(p=>p.connected).length<2&&!solo)return;G.wins={};G.round=0;startRound();return}
+  if(a.k==='start'&&pid===room.me&&G.phase==='lobby'){G.wins={};G.round=0;startRound();return}
   if(a.k==='again'&&pid===room.me&&G.phase==='over'){G.wins={};G.round=0;G.winner=null;startRound();return}
   if(a.k==='prog'&&G.phase==='play'&&Array.isArray(a.rot)){
     const p=makePuzzleCached(G.seed,sizeFor(G.round));if(a.rot.length!==p.n*p.n)return;
     const rot=a.rot.map(x=>(x|0)&3),f=flow(p,rot);G.prog[pid]=Math.round(f.progress*100);
-    if(f.solved&&!G.roundWinner){G.roundWinner=pid;G.wins[pid]=(G.wins[pid]||0)+1;
-      if(G.wins[pid]>=3&&!solo){G.phase='over';G.winner=pid}else{G.phase='between';setTimeout(()=>{if(G&&G.phase==='between'){G.round++;startRound()}},solo?99999999:3200)}}
+    if(f.solved&&!G.roundWinner){G.roundWinner=pid;const s=G.seed;if(!G.warm)G.wins[pid]=(G.wins[pid]||0)+1;
+      if(G.wins[pid]>=3&&!solo){G.phase='over';G.winner=pid}else{G.phase='between';setTimeout(()=>{if(G&&G.phase==='between'&&G.seed===s){G.round++;startRound()}},solo?99999999:3200)}}
     room.broadcast();
   }
   if(a.k==='next'&&solo&&G.phase==='between'){G.round++;startRound()}
@@ -177,11 +180,11 @@ const pcache={};function makePuzzleCached(seed,n){const k=seed+':'+n;return pcac
 function viewFor(pid){if(!G)return null;
   return{phase:G.phase,round:G.round,seed:G.seed,n:sizeFor(G.round),me:pid,host:room.me,
     racers:room.players.map(p=>({id:p.id,name:p.name,connected:p.connected,prog:G.prog[p.id]||0,wins:G.wins[p.id]||0})),
-    roundWinner:G.roundWinner,winner:G.winner}}
+    roundWinner:G.roundWinner,winner:G.winner,warm:!!G.warm&&!solo}}
 
 /* ---------- room (or a local stand-in for solo) ---------- */
 let solo=false;
-const online=GameRoom({prefix:'pipes-netspecs-',maxPlayers:4,onChange:()=>ui(),onAction,save:()=>G,load:g=>{G=g;if(G.phase==='count'||G.phase==='between')setTimeout(()=>{if(G===g&&(g.phase==='count'||g.phase==='between'))startRound()},2500)},viewFor,canJoin:()=>!G||G.phase==='lobby'});
+const online=GameRoom({prefix:'pipes-netspecs-',maxPlayers:4,onChange:()=>ui(),onAction,save:()=>G,load:g=>{G=g;if(G.phase==='count'||G.phase==='between')setTimeout(()=>{if(G===g&&(g.phase==='count'||g.phase==='between'))startRound()},2500)},viewFor,onPlayers:()=>onPlayers(),canJoin:()=>!G||G.phase!=='over'});
 const local={me:'me',isHost:true,active:false,code:'',name:'',status:'',players:[],view:null,
   act:a=>onAction('me',a),broadcast(){local.view=viewFor('me');ui()},leave(){local.active=false;local.view=null},connected:()=>true};
 let room=online;
@@ -234,7 +237,7 @@ function ui(){
   let main='',sub='';
   if(room.status&&!room.isHost){main=room.status}
   else if(v.phase==='count'){main='Round '+(v.round+1)+' — get ready…';sub=v.n+'×'+v.n+' board';big.style.display='grid';big.textContent='Ready…'}
-  else if(v.phase==='play'){main=solo?'Go!':'Race! Spin the pipes';sub=solo?'':'Tap a tile to turn it';
+  else if(v.phase==='play'){main=solo?'Go!':'Race! Spin the pipes';sub=solo?'':v.warm?'Warm-up. The match starts from zero when a friend joins':'Tap a tile to turn it';
     if(solo&&!soloTimer){soloStart=Date.now();soloTimer=setInterval(()=>{if(room.view&&room.view.phase==='play')$('status').firstChild.textContent=fmt(Date.now()-soloStart)},100)}}
   else if(v.phase==='between'){if(lastSound!==v.round+'b'){lastSound=v.round+'b';if(v.roundWinner!==v.me)SFX.play('lose')}
     if(solo){main='Solved in '+fmt(soloTime)+(soloRecord?' — new best!':'');sub='Best on '+v.n+'×'+v.n+': '+fmt(best(v.n));soloTimer=null;acts.append(btn('Next puzzle',()=>room.act({k:'next'})))}
@@ -253,7 +256,7 @@ function showWait(v){
     const tg=document.createElement('span');tg.className='tag';tg.textContent=r.id===v.host?'Host':r.connected?'Ready':'Reconnecting…';li.append(nm,tg);list.append(li)}
   const b=$('wBtns');b.innerHTML='';
   if(!v){$('wNote').textContent=room.status||'Connecting…'}
-  else if(room.isHost){const n=room.here();$('wNote').textContent=room.status||(n<2?'Waiting for racers — share the link.':n+' racers ready. Start when everyone is here.');
+  else if(room.isHost){const n=room.here();$('wNote').textContent=room.status||(n<2?'Start now and warm up.':n+' racers ready. More can join after you start.');
     }
   else $('wNote').textContent='You’re in! Waiting for the host to start…';
   b.append(btn('Leave',leave,'ghost'));

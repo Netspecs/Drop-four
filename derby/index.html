@@ -67,7 +67,7 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px so
       <div class="row"><input id="code" maxlength="4" placeholder="4 letters" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:4px"><button class="btn" id="join">Join</button></div></div>
     <div class="or">solo</div>
     <button class="btn ghost full" id="solo">Race 3 computer cars</button>
-    <p class="note" id="lobbyNote">Start a race and share the link. Fill empty grid spots with computer cars.</p>
+    <p class="note" id="lobbyNote">Start a race, invite people, then tap Start now and warm up. The race starts when a friend arrives. Fill empty grid spots with computer cars.</p>
   </div>
 </div>
 <div class="overlay" id="wait" hidden>
@@ -108,12 +108,12 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px so
 <div id="res" hidden><div class="panel stack"><h1 style="font-size:30px">Results</h1><table class="rtab" id="rtab"></table><p class="note" id="rNote"></p><div class="row" id="rBtns"></div></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
-<script src="../shared/config.js?v=3"></script>
-<script src="../shared/link.js?v=3"></script>
-<script src="../shared/room.js?v=3"></script>
-<script src="../shared/qr.js?v=3"></script>
-<script src="../shared/invite.js?v=3"></script>
-<script src="../shared/sfx.js?v=3"></script>
+<script src="../shared/config.js?v=4"></script>
+<script src="../shared/link.js?v=4"></script>
+<script src="../shared/room.js?v=4"></script>
+<script src="../shared/qr.js?v=4"></script>
+<script src="../shared/invite.js?v=4"></script>
+<script src="../shared/sfx.js?v=4"></script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 const $=id=>document.getElementById(id);
@@ -166,15 +166,18 @@ function newRace(laps){G={phase:'lobby',laps:laps||3,grid:[],fin:{},t0:0,firstFi
 function onAction(pid,a){
   if(!G||!a)return;
   if(a.k==='laps'&&pid===room.me&&G.phase==='lobby'){G.laps=[2,3,5].includes(a.l)?a.l:3;room.broadcast();return}
-  if(a.k==='start'&&pid===room.me&&(G.phase==='lobby'||G.phase==='done')){if(room.players.filter(p=>p.connected||p.bot).length<(solo?1:2))return;startRace();return}
+  if(a.k==='start'&&pid===room.me&&(G.phase==='lobby'||G.phase==='done')){if(room.players.filter(p=>p.connected||p.bot).length<1)return;startRace();return}
   if(a.k==='car'&&Array.isArray(a.s)&&(G.phase==='race'||G.phase==='count')){const s=a.s.map(Number);if(s.some(x=>!isFinite(x)))return;
     remote.set(pid,{x:s[0],z:s[1],h:s[2],v:s[3],lap:s[4]|0,idx:s[5]|0,fin:s[6]||0,at:performance.now(),px:s[0],pz:s[1],ph:s[2]});
     if(s[6]>0&&!G.fin[pid]){G.fin[pid]=s[6];if(!G.firstFin)G.firstFin=performance.now();room.broadcast()}}
 }
+/* The host can drive alone. The real race starts when the first friend arrives; anyone who comes during it is in the next one. */
+const alone=()=>!solo&&!!G&&G.phase!=='lobby'&&room.alone(G.grid);
+function onPlayers(){if(alone()&&room.newcomers(G.grid).length)startRace()}
 function startRace(){G.grid=room.players.filter(p=>p.connected||p.bot).map(p=>p.id).slice(0,4);G.fin={};G.firstFin=0;G.results=null;G.round++;
   bots.clear();G.grid.forEach((id,i)=>{const p=room.players.find(x=>x.id===id);if(p&&p.bot)bots.set(id,{car:newCar(i),skill:.86+Math.random()*.1})});
   remote.clear();G.phase='count';room.broadcast();
-  setTimeout(()=>{if(G&&G.phase==='count'){G.phase='race';G.t0=performance.now();room.broadcast()}},3300)}
+  const n=G.round;setTimeout(()=>{if(G&&G.phase==='count'&&G.round===n){G.phase='race';G.t0=performance.now();room.broadcast()}},3300)}
 function hostCheckEnd(){if(!G||G.phase!=='race')return;
   const humans=G.grid.filter(id=>{const p=room.players.find(x=>x.id===id);return p&&!p.bot&&p.connected});
   const allIn=humans.every(id=>G.fin[id]),late=G.firstFin&&performance.now()-G.firstFin>CLOSE*1000;
@@ -182,12 +185,12 @@ function hostCheckEnd(){if(!G||G.phase!=='race')return;
     G.results=G.grid.slice().sort((a,b)=>score(b)-score(a)).map(id=>({id,t:G.fin[id]||0}));room.broadcast()}}
 function viewFor(pid){if(!G)return null;const P=Object.fromEntries(room.players.map(p=>[p.id,p]));
   const ids=G.phase==='lobby'?room.players.map(p=>p.id):G.grid;
-  return{phase:G.phase,laps:G.laps,round:G.round,closing:G.phase==='race'&&!!G.firstFin,me:pid,host:room.me,racers:ids.map((id,i)=>({id,name:P[id]?P[id].name:'Racer',bot:!!(P[id]&&P[id].bot),connected:P[id]?P[id].connected:false,color:COLORS[i%4],slot:i})),results:G.results}}
+  return{phase:G.phase,laps:G.laps,round:G.round,closing:G.phase==='race'&&!!G.firstFin,me:pid,host:room.me,racers:ids.map((id,i)=>({id,name:P[id]?P[id].name:'Racer',bot:!!(P[id]&&P[id].bot),connected:P[id]?P[id].connected:false,color:COLORS[i%4],slot:i})),results:G.results,warm:alone()}}
 
 /* =================== ROOM / NETWORK =================== */
 let solo=false;
 const remote=new Map();   // other cars: id -> latest state
-const room=GameRoom({prefix:'derby-netspecs-',maxPlayers:4,onChange:()=>ui(),onAction,save:()=>G&&{laps:G.laps},load:g=>newRace(g.laps),viewFor,canJoin:()=>!G||G.phase==='lobby',
+const room=GameRoom({prefix:'derby-netspecs-',inviteAt:'top:calc(env(safe-area-inset-top) + 172px);right:10px',maxPlayers:4,onChange:()=>ui(),onAction,save:()=>G&&{laps:G.laps},load:g=>newRace(g.laps),viewFor,onPlayers:()=>onPlayers(),canJoin:()=>!G||G.phase==='lobby'||alone(),playing:()=>!!G&&G.phase!=='lobby',
   onEmit:d=>{if(!d||d.k!=='c'||room.isHost)return;const now=performance.now();
     for(const r of d.c){const[id,x,z,h,v,lap,idx,fin]=r;if(id===room.me)continue;const o=remote.get(id);
       remote.set(id,{x,z,h,v,lap,idx,fin,at:now,px:o?o.px:x,pz:o?o.pz:z,ph:o?o.ph:h})}}});
@@ -359,11 +362,11 @@ function ui(){
   $('wait').hidden=true;$('lobby').hidden=true;
   if(v.round!==shownRound&&(v.phase==='count'||v.phase==='race')){shownRound=v.round;const slot=Math.max(0,v.racers.findIndex(r=>r.id===v.me));me=newCar(slot);myFinished=false;closeAt=0;
     clearCars();if(!room.isHost)remote.clear();const b=new THREE.Vector3(me.x-Math.sin(me.h)*10,5.2,me.z-Math.cos(me.h)*10);camPos.copy(b);camLook.set(me.x,1,me.z)}
-  if(v.phase!==lastPhase){
+  if(v.phase+v.round!==lastPhase){
     countT.forEach(clearTimeout);countT=[];
-    if(v.phase==='count'){[3,2,1].forEach((n,i)=>countT.push(setTimeout(()=>{big(String(n),i===0?'Hold left or right to steer':null,'#ffffff');SFX.play('beep')},i*1000+100)))}
+    if(v.phase==='count'){[3,2,1].forEach((n,i)=>countT.push(setTimeout(()=>{big(String(n),i===0?(v.warm?'Warm-up. The race starts when a friend joins':'Hold left or right to steer'):null,'#ffffff');SFX.play('beep')},i*1000+100)))}
     if(v.phase==='race'){raceStart=performance.now();big('GO!',null,'#2fd16b');SFX.play('go')}
-    lastPhase=v.phase}
+    lastPhase=v.phase+v.round}
   $('hud').style.display='block';
   if(v.phase==='done'&&v.results)showResults(v);else $('res').hidden=true;
 }
@@ -387,7 +390,7 @@ function showWait(v){
   for(const s of $('seg').children){s.setAttribute('aria-pressed',v?String(+s.dataset.l===v.laps):'false');s.disabled=!room.isHost}
   const b=$('wBtns');b.innerHTML='';const n=v?room.here():0;
   if(!v)$('wNote').textContent=room.status||'Connecting…';
-  else if(room.isHost){$('wNote').textContent=room.status||(n<2?'Waiting for racers — share the link, or add a computer car.':n+' racers on the grid.');
+  else if(room.isHost){$('wNote').textContent=room.status||(n<2?'Start now and warm up, or add a computer car.':n+' racers on the grid.');
     if(v.racers.length<4)b.append(btn('Add computer',()=>room.addBot(['Turbo Tom','Zippy','Rusty','Nitro Nell','Bolt'][Math.floor(Math.random()*5)]),'ghost'));
     }
   else $('wNote').textContent='You’re on the grid! Waiting for the host to start…';
@@ -406,7 +409,7 @@ $('join').addEventListener('click',()=>{const c=$('code').value.trim().toUpperCa
   if(needLib())return;solo=false;G=null;resetLocal();room.join(c,nick());showWait(null)});
 $('code').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click()});
 function leave(){room.leave();G=null;resetLocal();SFX.engine(-1);countT.forEach(clearTimeout);$('wait').hidden=true;$('hud').style.display='none';$('res').hidden=true;$('lobby').hidden=false;history.replaceState(null,'',location.pathname)}
-function share(){GN.share()}
+function share(){GN.invite()}
 $('share').addEventListener('click',share);
 $('copy').addEventListener('click',()=>navigator.clipboard.writeText(room.link()).then(()=>{$('copy').textContent='Copied!';setTimeout(()=>$('copy').textContent='Copy link',1500)},()=>{}));
 document.addEventListener('visibilitychange',()=>{if(document.hidden)SFX.engine(-1)});

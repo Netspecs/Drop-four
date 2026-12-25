@@ -4,7 +4,7 @@
    Sits on shared/link.js, which finds the other phones and keeps the line alive.
 
    Host side:   GameRoom({ prefix, maxPlayers, onChange, onAction(pid, a), onPlayers(), viewFor(pid), onEmit(d),
-                           canJoin(), playing(), save() -> plain JSON, load(saved) })
+                           canJoin(), playing(), inviteAt: CSS for the small Invite button, save() -> plain JSON, load(saved) })
                 canJoin says whether a new friend may sit down now. A game that takes people in mid-game
                 gives playing(), so someone who leaves keeps their place in the turn order.
                 room.emit(d) sends a one-off message to every phone (and to the host's own onEmit)
@@ -16,7 +16,7 @@
    save/load let the host's page pick the game up again after a reload.            */
 window.GameRoom = function (opts) {
   const MAX = opts.maxPlayers || 6;
-  const r = { me: GN.id, isHost: false, active: false, code: '', name: '', status: '', players: [], waiting: [], view: null, meta: null, local: false, isRoom: true, idle: opts.idle || null, max: MAX, min: 2 };
+  const r = { me: GN.id, isHost: false, active: false, code: '', name: '', status: '', players: [], waiting: [], view: null, meta: null, local: false, isRoom: true, idle: opts.idle || null, ownInvite: !!opts.ownInvite, inviteAt: opts.inviteAt || '', max: MAX, min: 2 };
   const table = new Map();     // host only: id -> { id, name, conn, connected, bot }
   const waiters = new Map();   // host only: id -> { id, name, conn }
   let botN = 0;
@@ -108,7 +108,13 @@ window.GameRoom = function (opts) {
         if (started || table.size >= MAX) {
           waiters.set(id, { id, name, conn: c });
           L.send(c, { t: 'wait', why: started && table.size < MAX ? 'They’ve already started. Stay here and you’ll be in the next game.' : 'This game is full. Stay here and you’ll go in when there’s room or when they pick the next game.' });
-          listWaiting(); return;
+          listWaiting();
+          // two-player game: a friend who dropped off and doesn't come back gives up the seat to someone who is here
+          if (MAX === 2) setTimeout(() => {
+            const off = [...table.values()].find(p => !p.bot && p.id !== GN.id && !p.connected);
+            if (r.active && off && waiters.has(id)) { table.delete(off.id); listPlayers(); admit(); changed(); }
+          }, 15000);
+          return;
         }
         seat(id, name, c);
       }
@@ -119,7 +125,7 @@ window.GameRoom = function (opts) {
       for (const p of table.values()) if (p.conn === c) {
         p.conn = null; p.connected = false; p.left = true;
         if (opts.playing ? !opts.playing() : !opts.canJoin || opts.canJoin() || MAX === 2) table.delete(p.id);      // mid-game in a bigger group they keep their seat, shown as away
-        if (MAX === 2) admit();
+        listPlayers(); if (!opts.canJoin || opts.canJoin()) admit();
         changed();
       }
       L.drop(c); return;

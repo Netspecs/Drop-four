@@ -38,7 +38,7 @@
 .gn-count{font-weight:700;font-size:18px;margin:10px 0 0!important;color:#142033!important}
 .gn-dots::after{content:"";display:block;width:34px;height:34px;margin:4px auto 14px;border-radius:50%;border:4px solid #cfdaeb;border-top-color:#1f4fd1;animation:gnspin 1s linear infinite}
 @keyframes gnspin{to{transform:rotate(1turn)}}
-.gn-b.gn-again{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom) + 76px);z-index:30;min-height:42px}
+.gn-b.gn-again{position:fixed;right:60px;top:calc(env(safe-area-inset-top) + 9px);z-index:30;min-height:42px}
 .gn-b[hidden]{display:none!important}
 .gn-pill{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translateX(-50%);z-index:45;background:#142033;color:#fff;border-radius:999px;padding:9px 18px;font:600 15px/1.3 system-ui,sans-serif;max-width:92vw;text-align:center;box-shadow:0 10px 24px -10px rgba(0,0,0,.7)}
 .gn-hide{display:none!important}
@@ -77,10 +77,10 @@
   qr.append(qrPic, qrTip);
   const codeLine = el('p', 'gn-small'), queue = el('p', 'gn-small');
   const how = el('div', 'gn-how'), countP = el('p', 'gn-count'), bHold = btn('Wait, not yet', 'gn-lite', () => { held = true; count = -1; tell(); paint(); });
-  const bStart = btn('Start now', 'gn-big gn-go', () => { if (sheetUp()) { sheetHid = true; paint(); } else G.act({ k: 'start' }); }); let held = false;
+  const bStart = btn('Start now', 'gn-big gn-go', () => { if (sheetUp() && !(G.isRoom && inLobby())) { sheetHid = true; paint(); } else G.act({ k: 'start' }); }); let held = false;
   how.append(bStart, countP, bHold);
   box.append(bInvite, two, qr, codeLine, queue, how);
-  const showQr = () => qrOn === null ? !!G && G.isHost && humans() < 2 : qrOn;
+  const showQr = () => qrOn === null ? !!G && G.isHost && (!!asked || humans() < 2) : qrOn;
   function drawQr() {
     if (qrFor === G.link() || typeof qrcode === 'undefined') return; qrFor = G.link();
     const q = qrcode(0, 'M'); q.addData(qrFor); q.make(); qrPic.innerHTML = q.createSvgTag({ cellSize: 4, margin: 8, scalable: true });
@@ -93,7 +93,7 @@
     queue.hidden = !(G.waiting && G.waiting.length); queue.textContent = queue.hidden ? '' : list(G.waiting) + (G.waiting.length > 1 ? ' are' : ' is') + ' waiting for the next game.';
     const sheet = sheetUp(), c = host ? count : G.meta ? G.meta.count : -1, here = humans();
     how.hidden = !(sheet || inLobby() || (G.isRoom && G.idle && G.idle())); if (how.hidden) return;
-    bStart.hidden = !host; bHold.hidden = !host || c < 0;
+    bStart.hidden = !host || !!asked; if (asked) { how.hidden = true; return; } bHold.hidden = !host || c < 0;
     countP.textContent = c >= 0 ? 'Starting in ' + Math.max(1, c) + '…' : host ? (sheet || G.max === 2 ? 'Your friend jumps in when they open the link.' : 'Friends jump in when they open the link.') : 'You’re in! ' + here + ' here so far.';
   }
 
@@ -114,16 +114,22 @@
 
   /* Two-player games: the host's invite sits over the board until the friend is in. */
   let sheetHid = false; const sheetUp = () => { const o = $('gn-sheet'); return !!o && !o.hidden; };
-  const bAgain = btn('Invite', 'gn-again', () => { sheetHid = false; paint(); }); bAgain.hidden = true;
+  let asked = false; const bAgain = btn('Invite', 'gn-again', () => GN.invite());
+  /* Open the invite box over a running game. */
+  GN.invite = () => { sheetHid = false; asked = true; paint(); }; bAgain.hidden = true;
   function paintSheet() {
-    const embedded = placeBox(), o = over('gn-sheet');
-    const need = !embedded && G.isHost && G.connected !== undefined && humans() < 2 && !(G.isRoom && G.here() >= 2);
-    if (!bAgain.parentNode) document.body.append(bAgain); bAgain.hidden = !need || !sheetHid;
+    const embedded = !asked && placeBox(), o = over('gn-sheet'), playing = G.isRoom && G.view && !inLobby() && !(G.idle && G.idle());
+    const few = G.isHost && humans() < 2 && !(G.isRoom && G.here() >= 2);
+    if (asked && humans() > (asked === true ? (asked = humans()) : asked)) asked = false;      // someone came in: back to the game
+    const need = asked ? true : !embedded && G.isHost && G.connected !== undefined && humans() < 2 && !(G.isRoom && G.here() >= 2);
+    if (!bAgain.parentNode) document.body.append(bAgain); if (G.inviteAt) bAgain.style.cssText = G.inviteAt; bAgain.hidden = !few || G.ownInvite || !(embedded ? playing : sheetHid);
     if (!need) { o.hidden = true; sheetHid = false; return; }
     if (sheetHid) { o.hidden = true; return; }
-    if (!o.firstChild) { const c = el('div', 'gn-card'); c.append(el('h2'), el('p'), box, btn('Leave', 'gn-text', () => quit())); o.append(c); }
-    const back = G.isRoom ? others().map(p => p.name)[0] : G.lastName;
-    o.querySelector('h2').textContent = back ? 'Waiting for ' + back : 'Invite a friend';
+    if (!o.firstChild) { const c = el('div', 'gn-card'), b = btn('', 'gn-text', () => { if (asked) { asked = false; sheetHid = true; paint(); } else quit(); }); b.id = 'gn-shut'; c.append(el('h2'), el('p'), b); o.append(c); }
+    if (box.parentNode !== o.firstChild) o.firstChild.insertBefore(box, $('gn-shut')); box.hidden = false;
+    $('gn-shut').textContent = asked ? 'Back to the game' : 'Leave';
+    const back = asked ? '' : G.isRoom ? others().map(p => p.name)[0] : G.lastName;
+    o.querySelector('h2').textContent = back ? 'Waiting for ' + back : 'Invite a friend'; o.querySelector('p').hidden = !!asked;
     o.querySelector('p').textContent = G.status || (back ? 'They dropped off and get back in by themselves. The game is saved.' : 'Send the link, then start. They join as soon as they open it.');
     o.hidden = false;
   }

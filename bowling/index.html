@@ -67,7 +67,7 @@ input,select{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border
       <div class="row"><input id="code" maxlength="4" placeholder="4 letters" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:4px"><button class="btn" id="join">Join</button></div></div>
     <div class="or">solo</div>
     <div class="row"><button class="btn ghost" style="flex:1" id="practice">Practice</button><button class="btn ghost" style="flex:1" id="solo">Vs computer</button></div>
-    <p class="note" id="lobbyNote">Open a lane, share the link, then tap Start when everyone’s in.</p>
+    <p class="note" id="lobbyNote">Open a lane, invite people, then tap Start now and warm up. Friends drop in as they arrive.</p>
   </div>
 </div>
 <div class="overlay" id="wait" hidden>
@@ -118,13 +118,13 @@ input,select{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border
 <div id="flash"></div>
 <div id="sheet"><div class="panel stack"><b style="font-size:20px">Scorecard</b><div class="card" id="card"></div><button class="btn ghost full" id="sheetClose">Close</button></div></div>
 
-<script src="../shared/sfx.js?v=3"></script>
+<script src="../shared/sfx.js?v=4"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
-<script src="../shared/config.js?v=3"></script>
-<script src="../shared/link.js?v=3"></script>
-<script src="../shared/room.js?v=3"></script>
-<script src="../shared/qr.js?v=3"></script>
-<script src="../shared/invite.js?v=3"></script>
+<script src="../shared/config.js?v=4"></script>
+<script src="../shared/link.js?v=4"></script>
+<script src="../shared/room.js?v=4"></script>
+<script src="../shared/qr.js?v=4"></script>
+<script src="../shared/invite.js?v=4"></script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import * as CANNON from 'https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js';
@@ -216,7 +216,7 @@ let replayWait=0;
 
 /* =================== ROOM =================== */
 let myRid=null;
-const room=GameRoom({prefix:'bowl-netspecs-',maxPlayers:6,onChange:()=>ui(),onAction,save:()=>G,load:g=>{G=g;setTimeout(botTick,1500)},viewFor,
+const room=GameRoom({prefix:'bowl-netspecs-',ownInvite:true,maxPlayers:6,onChange:()=>ui(),onAction,save:()=>G,load:g=>{G=g;setTimeout(botTick,1500)},viewFor,
   onPlayers:()=>onPlayers(),canJoin:()=>!G||G.phase!=='over',playing:()=>!!G&&G.phase!=='lobby',onEmit:d=>{if(d&&d.k==='replay'&&d.rid!==myRid)startReplay(d.replay,d.by)}});
 
 /* =================== 3D ALLEY =================== */
@@ -401,7 +401,7 @@ function ui(){
     if(v.cur===v.me){camMode='aim';rack(v.standing);setBallColor(v.me);restX=ballX;if(!ret){ball.position.set(ballX,LANE.ballR,.6);ball.rotation.set(0,0,0);ball.visible=true}hint.hidden=false;hint.textContent='Slide to line up · swipe up to bowl'}
     else{camMode='aim';rack(v.standing);setBallColor(v.cur);restX=0;if(!ret){ball.position.set(0,LANE.ballR,.6);ball.visible=true}}
     if(room.isHost&&curB&&!curB.connected&&!curB.bot)acts.append(btn('Skip '+curB.name+'’s turn',()=>room.act({k:'skip'}),'ghost'));
-    if(v.warm&&!solo)acts.append(btn('Invite someone',share));acts.append(btn('Menu',openMenu,'ghost'))}
+    if(v.warm&&!solo)acts.append(btn('Invite',share));acts.append(btn('Menu',openMenu,'ghost'))}
   st.append(main);if(sub){const s=document.createElement('small');s.textContent=sub;st.append(s)}
 }
 function openCard(){const v=shown;if(!v)return;const F=v.F;let h='<table><tr><th>Bowler</th>'+Array.from({length:F},(_,i)=>`<th>${i+1}</th>`).join('')+'<th>Total</th></tr>';
@@ -409,7 +409,7 @@ function openCard(){const v=shown;if(!v)return;const F=v.F;let h='<table><tr><th
   for(const b of v.bowlers){h+=`<tr><td>${esc(b.id===v.me?'You':b.name)}</td>`+b.card.fr.map(f=>`<td><div class="mk">${f.m.join(' ')||'&nbsp;'}</div><div class="cum">${f.cum===null?'&nbsp;':f.cum}</div></td>`).join('')+`<td class="tot">${b.card.total}</td></tr>`}
   $('card').innerHTML=h+'</table>';$('sheet').style.display='grid'}
 $('sheetClose').addEventListener('click',()=>$('sheet').style.display='none');
-function openMenu(){const acts=$('acts');acts.innerHTML='';acts.append(btn('Scorecard',openCard,'ghost'));if(!solo&&!practice)acts.append(btn('Share link',share,'ghost'));acts.append(btn('Leave',leave,'ghost'),btn('Close',()=>ui(),'ghost'))}
+function openMenu(){const acts=$('acts');acts.innerHTML='';acts.append(btn('Scorecard',openCard,'ghost'));if(!solo&&!practice)acts.append(btn('Invite',share,'ghost'));acts.append(btn('Leave',leave,'ghost'),btn('Close',()=>ui(),'ghost'))}
 function showWait(v){
   $('lobby').hidden=true;$('hud').style.display='none';$('wait').hidden=false;$('wCode').textContent=room.code;
   const list=$('plist');list.innerHTML='';
@@ -441,7 +441,7 @@ $('join').addEventListener('click',()=>{const c=$('code').value.trim().toUpperCa
   if(needLib())return;solo=practice=false;G=null;reset();room.join(c,nick());showWait(null)});
 $('code').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click()});
 function leave(){room.leave();G=null;clearTimeout(botT);reset();$('wait').hidden=true;$('hud').style.display='none';$('sheet').style.display='none';$('lobby').hidden=false;rack(Array(10).fill(true));history.replaceState(null,'',location.pathname)}
-function share(){GN.share()}
+function share(){GN.invite()}
 $('share').addEventListener('click',share);
 $('copy').addEventListener('click',()=>navigator.clipboard.writeText(room.link()).then(()=>{$('copy').textContent='Copied!';setTimeout(()=>$('copy').textContent='Copy link',1500)},()=>{}));
 const q=new URLSearchParams(location.search).get('g');

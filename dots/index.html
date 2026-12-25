@@ -73,7 +73,7 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:2px so
     </div>
     <div class="or">no internet?</div>
     <button class="btn ghost full" id="local">Pass and play on one phone</button>
-    <p class="note" id="lobbyNote">Start a game, then tap <b>Share link</b> and send it to your friend. Opening the link drops them straight into your game.</p>
+    <p class="note" id="lobbyNote">Start a game, invite your friend, then tap Start now. You can make your first move before they’re in.</p>
   </section>
 
 <style>
@@ -131,13 +131,13 @@ svg.live .slot:hover .ghostline{stroke:var(--muted);stroke-dasharray:none;stroke
   </section>
 </div>
 
-<script src="../shared/sfx.js?v=3"></script>
+<script src="../shared/sfx.js?v=4"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
-<script src="../shared/config.js?v=3"></script>
-<script src="../shared/link.js?v=3"></script>
-<script src="../shared/net.js?v=3"></script>
-<script src="../shared/qr.js?v=3"></script>
-<script src="../shared/invite.js?v=3"></script>
+<script src="../shared/config.js?v=4"></script>
+<script src="../shared/link.js?v=4"></script>
+<script src="../shared/net.js?v=4"></script>
+<script src="../shared/qr.js?v=4"></script>
+<script src="../shared/invite.js?v=4"></script>
 <script>
 {
 const $=id=>document.getElementById(id),SVG=$('board');
@@ -210,7 +210,8 @@ function render(){
   $('pR').classList.toggle('on',!s.over&&s.turn==='red');$('pB').classList.toggle('on',!s.over&&s.turn==='blue');
   const again=s.newBoxes.length&&!s.over;
   let msg;
-  if(mode==='online'&&!net.connected())msg=net.status||(net.isHost?'Share the link, then come back here and keep this screen open':'Connecting to your friend…');
+  if(mode==='online'&&!net.open())msg=net.status||'Connecting to your friend…';
+  else if(mode==='online'&&!net.connected()&&!s.over&&s.turn!==mySeat())msg=net.waitText();
   else if(s.over)msg=!s.winner?'It’s a tie!':mode==='online'?(s.winner===mySeat()?'You win! 🎉':plain(s.winner)+' wins'):plain(s.winner)+' wins! 🎉';
   else if(mode==='online')msg=s.turn===mySeat()?(again?'Box! Go again':'Your turn — tap between two dots'):plain(s.turn)+(again?' got a box and goes again…':' is thinking…');
   else msg=(again?'Box! ':'')+plain(s.turn)+(again?' goes again':'’s turn');
@@ -218,7 +219,7 @@ function render(){
   if(mode==='online'){$('codeShow').textContent=net.code;$('codebox').hidden=false;$('conn').classList.toggle('off',!net.connected())}
   SVG.classList.toggle('live',canMove(s));
 }
-function canMove(s){if(s.over)return false;if(mode==='local')return true;return net.connected()&&s.turn===mySeat()}
+function canMove(s){if(s.over)return false;if(mode==='local')return true;return net.open()&&s.turn===mySeat()}
 function commit(ns){if(mode==='online')net.push(ns);else{local=ns;render()}}
 
 SVG.addEventListener('click',e=>{

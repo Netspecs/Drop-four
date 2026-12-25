@@ -56,7 +56,7 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px so
       <div class="row"><input id="code" maxlength="4" placeholder="4 letters" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:4px"><button class="btn" id="join">Join</button></div></div>
     <div class="or">solo</div>
     <button class="btn ghost full" id="solo">Play against the computer</button>
-    <p class="note" id="lobbyNote">Start a game, tap <b>Share link</b> and send it. Your friend opens it and taps Join.</p>
+    <p class="note" id="lobbyNote">Start a game, invite your friend, then place your ships while you wait.</p>
   </div>
 </div>
 
@@ -94,13 +94,13 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px so
 <div class="hint" id="hint"></div>
 <div id="dock"></div>
 
-<script src="../shared/sfx.js?v=3"></script>
+<script src="../shared/sfx.js?v=4"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
-<script src="../shared/config.js?v=3"></script>
-<script src="../shared/link.js?v=3"></script>
-<script src="../shared/room.js?v=3"></script>
-<script src="../shared/qr.js?v=3"></script>
-<script src="../shared/invite.js?v=3"></script>
+<script src="../shared/config.js?v=4"></script>
+<script src="../shared/link.js?v=4"></script>
+<script src="../shared/room.js?v=4"></script>
+<script src="../shared/qr.js?v=4"></script>
+<script src="../shared/invite.js?v=4"></script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 const $=id=>document.getElementById(id);let lostGL=false;
@@ -124,12 +124,15 @@ function seat(){const ids=room.players.map(p=>p.id);G.seats=ids.slice(0,2)}
 function other(id){return G.seats.find(x=>x!==id)}
 function startPlacing(){G.phase='place';G.fleets={};G.ready={};G.shots={};G.winner=null;G.last=null;
   for(const id of G.seats){G.shots[id]={};const p=room.players.find(x=>x.id===id);if(p&&p.bot){G.fleets[id]=randomFleet();G.ready[id]=true}}}
-function onPlayers(){if(!G)return;const was=G.seats.join();seat();if(was&&G.seats.join()!==was&&G.phase!=='wait'){newGame(G.round);seat()}   // someone left for good, or a new opponent sat down
-  if(G.phase==='wait'&&G.seats.length===2)startPlacing()}
+/* The host can place ships before the friend is in. */
+function onPlayers(){if(!G)return;const was=G.seats;seat();if(!G.seats.length)return;
+  if(was.some(id=>!G.seats.includes(id))&&G.phase!=='place'){newGame(G.round+1);seat()}      // someone left for good mid-battle
+  if(G.phase==='wait')startPlacing();
+  else if(G.phase==='place')for(const id of G.seats)if(!G.shots[id])G.shots[id]={}}
 function onAction(pid,a){
   if(!G||!a||!G.seats.includes(pid))return;
   if(a.k==='ready'&&G.phase==='place'){const f=validFleet(a.ships);if(!f)return;G.fleets[pid]=f;G.ready[pid]=true;
-    if(G.seats.every(id=>G.ready[id])){G.phase='battle';G.turn=G.seats[G.round%2]}}
+    if(G.seats.length===2&&G.seats.every(id=>G.ready[id])){G.phase='battle';G.turn=G.seats[G.round%2]}}
   else if(a.k==='unready'&&G.phase==='place'){G.ready[pid]=false}
   else if(a.k==='fire'&&G.phase==='battle'&&G.turn===pid){
     const r=a.r|0,c=a.c|0;if(r<0||c<0||r>=N||c>=N||G.shots[pid][key(r,c)])return;
@@ -174,7 +177,7 @@ function botTarget(id){const shots=G.shots[id],opp=other(id),sunk=new Set();
 }
 
 /* =================== ROOM =================== */
-const room=GameRoom({prefix:'fleet-netspecs-',maxPlayers:2,onChange:()=>ui(),onAction,save:()=>G,load:g=>{G=g;setTimeout(botTick,1500)},onPlayers:()=>onPlayers(),viewFor,canJoin:()=>!G||G.seats.length<2});
+const room=GameRoom({prefix:'fleet-netspecs-',inviteAt:'top:calc(env(safe-area-inset-top) + 122px);right:10px',maxPlayers:2,onChange:()=>ui(),onAction,save:()=>G,load:g=>{G=g;setTimeout(botTick,1500)},onPlayers:()=>onPlayers(),viewFor,canJoin:()=>room.players.length<2});
 
 /* =================== 3D SCENE =================== */
 const canvas=$('sea');
@@ -348,7 +351,7 @@ function ui(){
   if(room.status&&!room.isHost)msg=room.status;
   else if(v.phase==='wait')msg=room.status||'Waiting for your opponent — share the link';
   else if(oppGone&&v.phase!=='over')msg=nameOf(v.opp)+' disconnected — waiting for them to come back';
-  else if(v.phase==='place'){msg=v.ready?(v.oppReady?'Starting…':'Ready! Waiting for '+nameOf(v.opp)+'…'):'Arrange your fleet';
+  else if(v.phase==='place'){msg=v.ready?(v.oppReady?'Starting…':v.opp?'Ready! Waiting for '+nameOf(v.opp)+'…':'Ready! Waiting for your friend to join…'):'Arrange your fleet';
     if(!v.ready){hint=sel>=0?'Tap water to move it, or Rotate':'Tap a ship to select it';
       dock.append(btn('Shuffle',()=>{placing=randomFleet();sel=-1;ui()},'ghost'),
         btn('Rotate',()=>{if(sel<0)return;const s=placing[sel],t={...s,v:!s.v};if(fits(placing,t,sel))placing[sel]=t;else{for(let k=1;k<N;k++){const u={...t,r:Math.max(0,Math.min(N-(t.v?t.len:1),t.r)),c:Math.max(0,Math.min(N-(t.v?1:t.len),t.c-k+1))};if(fits(placing,u,sel)){placing[sel]=u;break}}}ui()},'ghost'),
@@ -360,7 +363,7 @@ function ui(){
     if(lastFocusTurn!==v.turn&&!shells.length){lastFocusTurn=v.turn;setFocus(mine?'opp':'me')}}
   else if(v.phase==='over'){const won=v.winner===v.me;msg=won?'Victory! Every enemy ship sunk':nameOf(v.opp)+' sank your fleet';
     dock.append(btn('Play again',()=>room.act({k:'again'})),btn('My fleet',()=>{setFocus('me');ui()},'ghost'),btn('Enemy waters',()=>{setFocus('opp');ui()},'ghost'))}
-  dock.append(btn('Leave',leave,'ghost'));
+  {const b=btn(v.phase==='place'&&!v.ready?'✕':'Leave',leave,'ghost');b.setAttribute('aria-label','Leave');dock.append(b)}
   $('status').textContent=msg;const h=$('hint');h.textContent=hint;h.style.display=hint?'block':'none';
   // new shot animation
   if(v.last&&v.last.n>lastShotN){lastShotN=v.last.n;const L=v.last,mine=L.by===v.me,side=mine?'opp':'me';
@@ -384,7 +387,7 @@ $('nick').value=(()=>{try{return localStorage.getItem('gn-name')||''}catch(e){re
 const nick=()=>{const n=$('nick').value.trim().slice(0,16);try{localStorage.setItem('gn-name',n)}catch(e){}return n||'Player'};
 function go(){$('lobby').style.display='none'}
 function needLib(){if(room.ready())return false;$('lobbyNote').textContent='Couldn’t load the connection library. Check your internet and reload.';return true}
-$('create').addEventListener('click',()=>{if(needLib())return;solo=false;newGame();go();room.host(nick());seat()});
+$('create').addEventListener('click',()=>{if(needLib())return;solo=false;newGame();go();room.host(nick());onPlayers();room.broadcast()});
 $('solo').addEventListener('click',()=>{if(needLib())return;solo=true;newGame();go();room.host(nick(),{local:true});room.addBot('Admiral Bot');onPlayers();room.broadcast()});
 $('join').addEventListener('click',()=>{const c=$('code').value.trim().toUpperCase();
   if(!/^[A-Z0-9]{4}$/.test(c)){$('lobbyNote').textContent='Enter the 4-letter code from your friend’s screen.';return}
