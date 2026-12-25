@@ -1,54 +1,62 @@
-/* Netspecs Game Night — shared two-player connection.
-   Uses PeerJS (WebRTC). The host's game is found by a 4-letter code.
+/* Netspecs Game Night — shared two-player game: one move list on both phones.
+   Sits on shared/link.js, which finds the other phone and keeps the line alive.
    Game state is { g: round number, moves: [...] }. The host is player 1.
    Each side sends its whole state; the longer valid move list wins,
    and on any disagreement the guest follows the host.
-
-   Backup relay (TURN) for strict networks: see shared/config.js.
-*/
+   A third person who opens the link waits, and gets in when the seat is free. */
 window.GameNet = function (opts) {
-  const ALPH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-  const BASE_ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }]
-    .concat(window.GAMES_TURN || []);
-  /* Backup relay: if shared/config.js sets GAMES_TURN_URL, fetch relay credentials once per visit.
-     Phones still connect directly when they can; the relay is only used when that fails. */
-  let icePromise = null;
-  function getIce() {
-    if (icePromise) return icePromise;
-    const url = window.GAMES_TURN_URL;
-    if (!url) return (icePromise = Promise.resolve(BASE_ICE));
-    const fetched = fetch(url).then(r => r.ok ? r.json() : []).then(list => {
-      const ok = Array.isArray(list) ? list.filter(x => x && x.urls) : [];
-      if (!ok.length) icePromise = null;           // try again next time
-      return BASE_ICE.concat(ok);
-    }).catch(() => { icePromise = null; return BASE_ICE; });
-    const timeout = new Promise(r => setTimeout(() => r(BASE_ICE), 4000));
-    return (icePromise = Promise.race([fetched, timeout]));
-  }
   const MAX = opts.maxMoves || 200;
-  const NETERR = ['network', 'server-error', 'socket-error', 'socket-closed'];
-  const n = { state: { g: 0, moves: [] }, isHost: false, code: '', conn: null, peer: null,
-              active: false, status: '', myName: '', oppName: '' };
-  let tries = 0, retryT = null, hostOpened = false;
+  const n = { state: { g: 0, moves: [] }, isHost: false, code: '', active: false, status: '',
+              myName: '', oppName: '', waiting: [], isRoom: false, max: 2, min: 2 };
+  let seat = null, seatId = '';          // host: the friend who has the second seat
+  const waiters = new Map();             // host: conn -> { id, name }
   const fire = () => { if (opts.onChange) opts.onChange(); };
-  const setStatus = s => { n.status = s; fire(); };
+  const cut = (s, k) => typeof s === 'string' ? s.replace(/[\u0000-\u001f]/g, '').slice(0, k) : '';
+  const L = GameLink({
+    status: s => { n.status = s; n.code = L.code; n.active = L.active; fire(); },
+    up: () => { L.send(L.conn, { t: 'hello', id: GN.id, name: n.myName }); },
+    msg: onData,
+    down: c => {
+      if (n.isHost) { waiters.delete(c); if (c === seat) { seat = null; n.oppName = ''; admit(); } n.waiting = names(); }
+      else { seated = false; n.oppName = ''; }
+      fire();
+    },
+    save: () => ({ state: n.state, seatId }),
+    crew: () => [n.oppName, ...names()].filter(Boolean)
+  });
+  let seated = false;                    // guest: the host has given me the seat
+  const names = () => [...waiters.values()].map(w => w.name);
 
-  n.ready = () => typeof Peer !== 'undefined';
-  n.relayConfigured = () => !!window.GAMES_TURN_URL;
-  n.connected = () => !!(n.conn && n.conn.open);
   n.link = () => location.origin + location.pathname + '?g=' + n.code;
+  n.ready = () => typeof Peer !== 'undefined';
+  n.connected = () => n.isHost ? !!(seat && seat.open) : seated && L.up();
+  const other = () => n.isHost ? seat : L.conn;
+  const send = o => { if (n.connected()) L.send(other(), o); };
+  const mine = () => ({ t: 'state', g: n.state.g, moves: n.state.moves });
+  n.push = st => { n.state = st; send(mine()); if (n.isHost) L.remember(); fire(); };
 
-  function send(o) { try { if (n.connected()) n.conn.send(o); } catch (e) {} }
-  n.push = st => { n.state = st; send({ t: 'state', g: st.g, moves: st.moves }); fire(); };
+  function sit(c, who) {                 // host: this phone gets the second seat
+    waiters.delete(c); if (seat && seat !== c) L.drop(seat);
+    seat = c; seatId = who.id; n.oppName = who.name; n.waiting = names(); n.status = '';
+    L.send(c, { t: 'seat', name: n.myName }); L.send(c, mine()); L.remember(); fire();
+  }
+  function admit() { if (!seat) for (const [c, who] of waiters) if (c.open && who.id !== seatId) { setTimeout(() => { if (!seat && c.open && waiters.has(c)) sit(c, who); }, 8000); return; } }
 
-  function onData(d) {
-    if (!d || typeof d !== 'object') return;
-    if (d.t === 'hello') {
-      n.oppName = typeof d.name === 'string' ? d.name.slice(0, 16) : '';
-      if (!d.r) { send({ t: 'hello', name: n.myName, r: 1 }); send({ t: 'state', g: n.state.g, moves: n.state.moves }); }
-      fire(); return;
+  function onData(c, d) {
+    if (n.isHost) {
+      if (d.t === 'hello') {
+        const who = { id: cut(d.id, 20), name: cut(d.name, 16) || 'Friend' }; if (!who.id) return;
+        if (!seat || !seat.open || who.id === seatId) return sit(c, who);          // same phone coming back takes its own seat
+        waiters.set(c, who); n.waiting = names();
+        L.send(c, { t: 'wait', why: n.myName + ' and ' + n.oppName + ' are playing. You’ll go in when the seat is free or when they pick the next game.' }); fire(); return;
+      }
+      if (d.t === 'leave') { if (c === seat) { seat = null; seatId = ''; n.oppName = ''; for (const [w, who] of waiters) if (w.open) { sit(w, who); break; } } waiters.delete(c); n.waiting = names(); L.drop(c); fire(); return; }
+      if (c !== seat) return;
+    } else {
+      if (d.t === 'seat') { seated = true; n.oppName = cut(d.name, 16) || 'Friend'; n.status = ''; L.send(c, mine()); fire(); return; }
+      if (d.t === 'wait') { seated = false; n.status = cut(d.why, 160); fire(); return; }
+      if (d.t === 'hostleft') { seated = false; n.oppName = ''; n.status = 'The host stepped out. If they pick another game, you’ll go along with them.'; fire(); return; }
     }
-    if (d.t === 'full') { tries = 999; setStatus('That game already has two players.'); return; }
     if (d.t !== 'state') return;
     const g = Number.isInteger(d.g) && d.g >= 0 ? d.g : -1;
     const m = Array.isArray(d.moves) ? d.moves.slice(0, MAX).filter(Number.isInteger) : null;
@@ -58,97 +66,30 @@ window.GameNet = function (opts) {
       const reset = g !== cur.g || !prefix;
       n.state = { g, moves: m };
       if (reset && opts.onReset) opts.onReset();
+      if (n.isHost) L.remember();
       fire();
-    }
+    } else if (n.isHost && (g < cur.g || m.length < cur.moves.length)) L.send(c, mine());
   }
-  function wire(c) {
-    n.conn = c;
-    c.on('open', () => { tries = 0; n.status = ''; send({ t: 'hello', name: n.myName });
-      send({ t: 'state', g: n.state.g, moves: n.state.moves }); fire(); });
-    c.on('data', onData);
-    c.on('close', () => {
-      if (n.conn !== c) return;
-      n.conn = null; n.oppName = '';
-      if (!n.isHost && n.active) { n.status = 'Connection dropped — reconnecting…'; schedule(2000); }
-      fire();
-    });
-    c.on('error', () => {});
-  }
-  const newPeer = (id, ice) => new Peer(id, { debug: 0, config: { iceServers: ice } });
-
-  function newCode() { let c = ''; const a = new Uint32Array(4); crypto.getRandomValues(a); for (const x of a) c += ALPH[x % ALPH.length]; return c; }
 
   n.host = name => {
-    n.myName = name || ''; n.isHost = true; n.active = true; n.code = newCode(); hostOpened = false;
-    n.state = { g: 0, moves: [] }; n.oppName = '';
-    setStatus('Setting up your game…'); hostWith();
+    const saved = GN.resume; GN.resume = null;
+    n.myName = name || ''; n.isHost = true; n.active = true; n.oppName = ''; seat = null; seatId = ''; waiters.clear(); n.waiting = [];
+    n.state = { g: 0, moves: [] }; n.resumed = false;
+    const s = saved && saved.save && saved.save.state;
+    if (s && Number.isInteger(s.g) && Array.isArray(s.moves)) { n.state = { g: s.g, moves: s.moves.slice(0, MAX).filter(Number.isInteger) }; seatId = cut(saved.save.seatId, 20); n.resumed = true; }
+    L.host(saved); n.code = L.code; fire();
   };
-  async function hostWith() {
-    const ice = await getIce();
-    if (!n.active || !n.isHost) return;
-    try { n.peer && n.peer.destroy(); } catch (e) {}
-    const p = newPeer(opts.prefix + n.code, ice); n.peer = p;
-    p.on('open', () => { hostOpened = true; setStatus(''); });
-    p.on('connection', nc => {
-      if (n.connected()) { nc.on('open', () => { nc.send({ t: 'full' }); setTimeout(() => nc.close(), 300); }); return; }
-      wire(nc);
-    });
-    p.on('error', e => {
-      if (n.peer !== p) return;
-      if (e.type === 'unavailable-id') {
-        if (!hostOpened) { n.code = newCode(); hostWith(); fire(); return; }   // brand-new code clashed
-        setStatus('Reconnecting your game…'); clearTimeout(retryT); retryT = setTimeout(hostWith, 3000); return;
-      }
-      if (NETERR.includes(e.type)) { setStatus('Reconnecting…'); clearTimeout(retryT); retryT = setTimeout(hostWith, 3000); }
-    });
-    p.on('disconnected', () => { if (n.peer === p && !document.hidden) { try { p.reconnect(); } catch (e) {} } });
-  }
-
-  n.join = async (code, name) => {
-    n.myName = name || ''; n.isHost = false; n.active = true; n.code = code; tries = 0;
-    n.state = { g: 0, moves: [] }; n.oppName = '';
-    setStatus('Connecting to your friend…');
-    const ice = await getIce();
-    if (!n.active || n.isHost || n.code !== code) return;
-    try { n.peer && n.peer.destroy(); } catch (e) {}
-    const p = newPeer(undefined, ice); n.peer = p;
-    p.on('open', tryConnect);
-    p.on('error', e => {
-      if (n.peer !== p) return;
-      if (e.type === 'peer-unavailable') {
-        if (tries < 40) { setStatus('Looking for game ' + n.code + '… ask your friend to keep the game open on their screen'); schedule(3000); }
-        else setStatus('Couldn’t find game ' + n.code + '. Ask your friend to start a new game and share the link again.');
-        return;
-      }
-      if (NETERR.includes(e.type)) { setStatus('Reconnecting…'); schedule(3000); }
-    });
-    p.on('disconnected', () => { if (n.peer === p && !document.hidden) { try { p.reconnect(); } catch (e) {} } });
+  n.join = (code, name) => {
+    n.myName = name || ''; n.isHost = false; n.active = true; n.code = code; n.oppName = ''; seated = false;
+    n.state = { g: 0, moves: [] }; L.join(code);
   };
-  function schedule(ms) { clearTimeout(retryT); retryT = setTimeout(tryConnect, ms); }
-  function tryConnect() {
-    if (n.isHost || !n.active || !n.peer || n.connected() || tries >= 999) return;
-    if (n.peer.destroyed) { n.join(n.code, n.myName); return; }
-    if (n.peer.disconnected) { try { n.peer.reconnect(); } catch (e) {} schedule(2000); return; }
-    tries++; wire(n.peer.connect(opts.prefix + n.code, { reliable: true }));
-  }
-
-  n.leave = () => {
-    clearTimeout(retryT); n.active = false;
-    const c = n.conn, p = n.peer; n.conn = null; n.peer = null; n.oppName = ''; n.status = '';
-    try { c && c.close(); } catch (e) {} try { p && p.destroy(); } catch (e) {}
-  };
-
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden || !n.active || !n.peer) return;
-    if (n.isHost) { if (n.peer.destroyed) hostWith(); else if (n.peer.disconnected) { try { n.peer.reconnect(); } catch (e) { hostWith(); } } }
-    else if (!n.connected()) schedule(300);
-  });
+  n.leave = () => { L.leave(); n.active = false; seat = null; seatId = ''; seated = false; n.oppName = ''; n.status = ''; waiters.clear(); n.waiting = []; };
   return n;
 };
 
 /* Small helpers shared by game pages */
 window.GameUI = {
-  inviteCode() { const q = new URLSearchParams(location.search).get('g'); return q && /^[A-Za-z0-9]{4}$/.test(q) ? q.toUpperCase() : ''; },
+  inviteCode: () => GN.inviteCode(),
   getName() { try { return localStorage.getItem('gn-name') || localStorage.getItem('d4name') || ''; } catch (e) { return ''; } },
   saveName(v) { try { localStorage.setItem('gn-name', v); } catch (e) {} },
   share(net, title) {

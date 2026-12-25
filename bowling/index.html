@@ -121,6 +121,7 @@ input,select{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border
 <script src="../shared/sfx.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script src="../shared/config.js"></script>
+<script src="../shared/link.js"></script>
 <script src="../shared/room.js"></script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
@@ -203,7 +204,7 @@ let replayWait=0;
 
 /* =================== ROOM =================== */
 let myRid=null;
-const room=GameRoom({prefix:'bowl-netspecs-',maxPlayers:6,onChange:()=>ui(),onAction,viewFor,
+const room=GameRoom({prefix:'bowl-netspecs-',maxPlayers:6,onChange:()=>ui(),onAction,save:()=>G,load:g=>{G=g;setTimeout(botTick,1500)},viewFor,
   canJoin:()=>!G||G.phase==='lobby',onEmit:d=>{if(d&&d.k==='replay'&&d.rid!==myRid)startReplay(d.replay,d.by)}});
 
 /* =================== 3D ALLEY =================== */
@@ -405,10 +406,10 @@ function showWait(v){
     const tg=document.createElement('span');tg.className='tag';tg.textContent=b.bot?'Computer':b.id===v.host?'Host':b.connected?'Ready':'Reconnecting…';li.append(d,nm,tg);
     if(room.isHost&&b.id!==room.me){const x=document.createElement('button');x.textContent='Remove';x.addEventListener('click',()=>room.removePlayer(b.id));li.append(x)}list.append(li)});
   for(const s of $('seg').children){s.setAttribute('aria-pressed',v?String(+s.dataset.f===v.F):'false');s.disabled=!room.isHost}
-  const b=$('wBtns');b.innerHTML='';const n=v?v.bowlers.length:0;
+  const b=$('wBtns');b.innerHTML='';const n=v?room.here():0;
   if(!v)$('wNote').textContent=room.status||'Connecting…';
   else if(room.isHost){$('wNote').textContent=room.status||(n<2?'Waiting for bowlers — share the link, or add a computer.':n+' bowlers ready.');
-    if(n<6)b.append(btn('Add computer',()=>room.addBot(['Pin Pal','Lucky Lou','Robo Rolla','Gutter Gus','Split Kid'][Math.floor(Math.random()*5)]),'ghost'));
+    if(v.bowlers.length<6)b.append(btn('Add computer',()=>room.addBot(['Pin Pal','Lucky Lou','Robo Rolla','Gutter Gus','Split Kid'][Math.floor(Math.random()*5)]),'ghost'));
     const s=btn('Start',()=>room.act({k:'start'}));if(n<2)s.disabled=true;b.append(s)}
   else $('wNote').textContent='You’re in! Waiting for the host to start…';
   b.append(btn('Leave',leave,'ghost'))}
@@ -421,8 +422,8 @@ const nick=()=>{const n=$('nick').value.trim().slice(0,16);try{localStorage.setI
 function needLib(){if(room.ready())return false;$('lobbyNote').textContent='Couldn’t load the connection library. Check your internet and reload.';return true}
 function reset(){ret=null;pendingReturn=false;restX=0;ball.visible=true;shown=null;lastN=0;holding=false;live=null;replay=null;myRid=null;ballX=0}
 $('create').addEventListener('click',()=>{if(needLib())return;solo=practice=false;reset();newGame(5);room.host(nick())});
-$('solo').addEventListener('click',()=>{if(needLib())return;solo=true;practice=false;reset();newGame(5);room.host(nick());room.addBot('Robo Rolla');room.act({k:'start'})});
-$('practice').addEventListener('click',()=>{if(needLib())return;solo=true;practice=true;reset();newGame(10);room.host(nick());room.act({k:'start'})});
+$('solo').addEventListener('click',()=>{if(needLib())return;solo=true;practice=false;reset();newGame(5);room.host(nick(),{local:true});room.addBot('Robo Rolla');room.act({k:'start'})});
+$('practice').addEventListener('click',()=>{if(needLib())return;solo=true;practice=true;reset();newGame(10);room.host(nick(),{local:true});room.act({k:'start'})});
 $('join').addEventListener('click',()=>{const c=$('code').value.trim().toUpperCase();
   if(!/^[A-Z0-9]{4}$/.test(c)){$('lobbyNote').textContent='Enter the 4-letter code from the host’s screen.';return}
   if(needLib())return;solo=practice=false;G=null;reset();room.join(c,nick());showWait(null)});

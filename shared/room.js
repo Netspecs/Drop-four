@@ -1,184 +1,147 @@
 /* Netspecs Game Night — rooms for 2-6 players with private hands.
    The host's phone is the table: it holds the full game, checks every action,
    and sends each player only what that player may see (their own "view").
+   Sits on shared/link.js, which finds the other phones and keeps the line alive.
 
-   Host side:   GameRoom({ prefix, maxPlayers, onChange, onAction(pid, a), onPlayers(), viewFor(pid), onEmit(d) })
+   Host side:   GameRoom({ prefix, maxPlayers, onChange, onAction(pid, a), onPlayers(), viewFor(pid), onEmit(d),
+                           canJoin(), save() -> plain JSON, load(saved) })
                 room.emit(d) sends a one-off message to every phone (and to the host's own onEmit)
    Everyone:    room.host(name) / room.join(code, name) / room.act(action) / room.leave()
+                room.host(name, { local: true }) plays on this phone only (practice, vs computer)
                 room.players  -> [{ id, name, connected, bot, host }]
+                room.waiting  -> names of people who came after the start; they're in from the next game
                 room.view     -> the latest view for this phone (host: viewFor(room.me))
-   Needs PeerJS, and shared/config.js for the optional relay.            */
+   save/load let the host's page pick the game up again after a reload.            */
 window.GameRoom = function (opts) {
-  const ALPH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-  const NETERR = ['network', 'server-error', 'socket-error', 'socket-closed'];
-  const BASE_ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }]
-    .concat(window.GAMES_TURN || []);
-  let icePromise = null;
-  function getIce() {
-    if (icePromise) return icePromise;
-    const url = window.GAMES_TURN_URL;
-    if (!url) return (icePromise = Promise.resolve(BASE_ICE));
-    const fetched = fetch(url).then(r => r.ok ? r.json() : []).then(list => {
-      const ok = Array.isArray(list) ? list.filter(x => x && x.urls) : [];
-      if (!ok.length) icePromise = null;
-      return BASE_ICE.concat(ok);
-    }).catch(() => { icePromise = null; return BASE_ICE; });
-    return (icePromise = Promise.race([fetched, new Promise(r => setTimeout(() => r(BASE_ICE), 4000))]));
-  }
-  const rand = k => { let s = ''; const a = new Uint32Array(k); crypto.getRandomValues(a); for (const x of a) s += ALPH[x % ALPH.length]; return s; };
-  let myId = ''; try { myId = sessionStorage.getItem('gr-id') || ''; } catch (e) {}
-  if (!myId) { myId = rand(10); try { sessionStorage.setItem('gr-id', myId); } catch (e) {} }
-
-  const r = { me: myId, isHost: false, active: false, code: '', name: '', status: '', players: [], view: null };
-  const table = new Map();   // host only: id -> { id, name, conn, connected, bot }
-  let peer = null, hostConn = null, tries = 0, retryT = null, hostOpened = false, botN = 0;
+  const MAX = opts.maxPlayers || 6;
+  const r = { me: GN.id, isHost: false, active: false, code: '', name: '', status: '', players: [], waiting: [], view: null, local: false, isRoom: true, max: MAX, min: 2 };
+  const table = new Map();     // host only: id -> { id, name, conn, connected, bot }
+  const waiters = new Map();   // host only: id -> { id, name, conn }
+  let botN = 0;
   const fire = () => { if (opts.onChange) opts.onChange(); };
-  const setStatus = s => { r.status = s; fire(); };
   const clean = (s, n) => typeof s === 'string' ? s.replace(/[\u0000-\u001f]/g, '').slice(0, n) : '';
+  const L = GameLink({
+    status: s => { r.status = s; r.code = L.code; if (!L.active) r.active = false; fire(); },
+    up: c => { L.send(c, { t: 'join', id: GN.id, name: r.name }); },
+    msg: (c, d) => r.isHost ? onHostData(c, d) : onGuestData(c, d),
+    down: c => {
+      if (!r.isHost) return fire();
+      for (const [id, w] of waiters) if (w.conn === c) { waiters.delete(id); listWaiting(); }
+      for (const p of table.values()) if (p.conn === c) { p.connected = false; p.conn = null; changed(); }
+    },
+    save: () => ({ players: [...table.values()].map(p => ({ id: p.id, name: p.name, bot: !!p.bot })), game: opts.save ? opts.save() : null }),
+    crew: () => [...[...table.values()].filter(p => !p.bot && p.id !== GN.id), ...waiters.values()].map(p => p.name)
+  });
   r.ready = () => typeof Peer !== 'undefined';
   r.link = () => location.origin + location.pathname + '?g=' + r.code;
-  r.connected = () => r.isHost ? !!hostOpened : !!(hostConn && hostConn.open);
+  r.connected = () => r.isHost ? r.active : L.up();
+  /* People who can play right now: on the line, or a computer. */
+  r.here = () => r.players.filter(p => p.connected || p.bot).length;
 
   /* ---------- host ---------- */
-  function listPlayers() {
-    r.players = [...table.values()].map(p => ({ id: p.id, name: p.name, connected: p.connected, bot: !!p.bot, host: p.id === myId }));
-  }
+  function listPlayers() { r.players = [...table.values()].map(p => ({ id: p.id, name: p.name, connected: p.connected, bot: !!p.bot, host: p.id === GN.id })); }
+  function listWaiting() { r.waiting = [...waiters.values()].map(w => w.name); fire(); }
   function changed() { listPlayers(); if (opts.onPlayers) opts.onPlayers(); r.broadcast(); }
   r.broadcast = () => {
     if (!r.isHost) return;
     listPlayers();
-    for (const p of table.values()) {
-      if (p.bot || p.id === myId || !p.conn || !p.conn.open) continue;
-      try { p.conn.send({ t: 'view', v: opts.viewFor(p.id), players: r.players, you: p.id }); } catch (e) {}
-    }
-    r.view = opts.viewFor(myId); fire();
+    for (const p of table.values()) if (!p.bot && p.conn) L.send(p.conn, { t: 'view', v: opts.viewFor(p.id), players: r.players, you: p.id });
+    if (!r.local) L.remember();
+    r.view = opts.viewFor(GN.id); fire();
   };
   /* One-off message from the host to every phone (replays, live positions). Not stored:
      a phone that is offline at that moment misses it. Host's own onEmit runs too. */
   r.emit = d => {
     if (!r.isHost) return;
-    for (const p of table.values()) {
-      if (p.bot || p.id === myId || !p.conn || !p.conn.open) continue;
-      try { p.conn.send({ t: 'emit', d }); } catch (e) {}
-    }
+    for (const p of table.values()) if (!p.bot && p.conn) L.send(p.conn, { t: 'emit', d });
     if (opts.onEmit) opts.onEmit(d);
   };
   r.addBot = name => {
-    if (!r.isHost || table.size >= (opts.maxPlayers || 6)) return null;
-    const id = 'bot-' + (++botN) + '-' + rand(4);
+    if (!r.isHost || table.size >= MAX) return null;
+    const id = 'bot-' + (++botN) + '-' + GN.rand(4);
     table.set(id, { id, name: name || 'Computer', conn: null, connected: true, bot: true });
     changed(); return id;
   };
   r.removePlayer = id => {
-    if (!r.isHost || id === myId) return;
+    if (!r.isHost || id === GN.id) return;
     const p = table.get(id); if (!p) return;
-    table.delete(id); try { p.conn && p.conn.send({ t: 'reject', why: 'You were removed from the game.' }); p.conn && p.conn.close(); } catch (e) {}
+    table.delete(id); if (p.conn) { const c = p.conn; L.send(c, { t: 'reject', why: 'You were removed from the game.' }); setTimeout(() => L.drop(c), 300); }
     changed();
   };
-  r.host = name => {
-    r.name = clean(name, 16) || 'Player'; r.isHost = true; r.active = true; r.code = rand(4); hostOpened = false;
-    table.clear(); table.set(myId, { id: myId, name: r.name, conn: null, connected: true });
-    setStatus('Setting up your game…'); hostWith(); r.broadcast();
+  r.host = (name, o) => {
+    const saved = GN.resume; GN.resume = null;
+    r.name = clean(name, 16) || 'Player'; r.isHost = true; r.active = true; r.local = !!(o && o.local); r.waiting = []; waiters.clear(); r.resumed = false;
+    table.clear(); table.set(GN.id, { id: GN.id, name: r.name, conn: null, connected: true });
+    if (r.local) { r.code = ''; r.status = ''; r.broadcast(); return; }
+    if (saved && saved.save) {
+      for (const p of Array.isArray(saved.save.players) ? saved.save.players.slice(0, MAX) : []) if (p && p.id && p.id !== GN.id) table.set(p.id, { id: p.id, name: clean(p.name, 16) || 'Player', conn: null, connected: !!p.bot, bot: !!p.bot });
+      listPlayers(); r.resumed = true;
+      if (opts.load && saved.save.game) try { opts.load(saved.save.game); } catch (e) {}
+    }
+    L.host(saved); r.code = L.code; r.broadcast();
   };
-  async function hostWith() {
-    const ice = await getIce();
-    if (!r.active || !r.isHost) return;
-    try { peer && peer.destroy(); } catch (e) {}
-    const p = new Peer(opts.prefix + r.code, { debug: 0, config: { iceServers: ice } }); peer = p;
-    p.on('open', () => { hostOpened = true; setStatus(''); });
-    p.on('connection', c => {
-      c.on('data', d => onHostData(c, d));
-      c.on('close', () => {
-        for (const pl of table.values()) if (pl.conn === c) { pl.connected = false; pl.conn = null; changed(); }
-      });
-      c.on('error', () => {});
-    });
-    p.on('error', e => {
-      if (peer !== p) return;
-      if (e.type === 'unavailable-id') {
-        if (!hostOpened) { r.code = rand(4); hostWith(); fire(); return; }
-        setStatus('Reconnecting your game…'); clearTimeout(retryT); retryT = setTimeout(hostWith, 3000); return;
-      }
-      if (NETERR.includes(e.type)) { hostOpened = false; setStatus('Reconnecting…'); clearTimeout(retryT); retryT = setTimeout(hostWith, 3000); }
-    });
-    p.on('disconnected', () => { if (peer === p && !document.hidden) { try { p.reconnect(); } catch (e) {} } });
+  function seat(id, name, c) { waiters.delete(id); table.set(id, { id, name, conn: c, connected: true }); }
+  /* Let people in who were waiting for the next game. */
+  function admit() {
+    let any = false;
+    for (const w of [...waiters.values()]) if (table.size < MAX && w.conn.open) { seat(w.id, w.name, w.conn); any = true; }
+    if (any) { listPlayers(); r.waiting = [...waiters.values()].map(w => w.name); }
+    return any;
   }
   function onHostData(c, d) {
-    if (!d || typeof d !== 'object') return;
     if (d.t === 'join') {
       const id = clean(d.id, 20), name = clean(d.name, 16) || 'Player';
-      if (!id || id === myId) return;
+      if (!id || id === GN.id) return;
       const known = table.get(id);
-      if (known) { known.conn = c; known.connected = true; known.name = name; }
+      if (known) { const old = known.conn; known.conn = c; known.connected = true; known.name = name; if (old && old !== c) { L.send(old, { t: 'moved' }); setTimeout(() => L.drop(old), 300); } }
       else {
-        const why = table.size >= (opts.maxPlayers || 6) ? 'That game is full.'
-          : (opts.canJoin && !opts.canJoin()) ? 'That game has already started.' : '';
-        if (why) { try { c.send({ t: 'reject', why }); } catch (e) {} setTimeout(() => c.close(), 300); return; }
-        table.set(id, { id, name, conn: c, connected: true });
+        const started = opts.canJoin && !opts.canJoin();
+        if (started || table.size >= MAX) {
+          waiters.set(id, { id, name, conn: c });
+          L.send(c, { t: 'wait', why: started && table.size < MAX ? 'They’ve already started. Stay here and you’ll be in the next game.' : 'This game is full. Stay here and you’ll go in when there’s room or when they pick the next game.' });
+          listWaiting(); return;
+        }
+        seat(id, name, c);
       }
       changed(); return;
     }
-    if (d.t === 'act') {
-      for (const p of table.values()) if (p.conn === c) { opts.onAction(p.id, d.a); return; }
+    if (d.t === 'leave') {
+      for (const [id, w] of waiters) if (w.conn === c) { waiters.delete(id); listWaiting(); }
+      for (const p of table.values()) if (p.conn === c) {
+        p.conn = null; p.connected = false;
+        if (!opts.canJoin || opts.canJoin() || MAX === 2) table.delete(p.id);      // mid-game in a bigger group they keep their seat, shown as away
+        if (MAX === 2) admit();
+        changed();
+      }
+      L.drop(c); return;
     }
+    if (d.t === 'act') for (const p of table.values()) if (p.conn === c) { opts.onAction(p.id, d.a); return; }
   }
 
   /* ---------- guest ---------- */
-  r.join = async (code, name) => {
-    r.name = clean(name, 16) || 'Player'; r.isHost = false; r.active = true; r.code = code; tries = 0; r.view = null; r.players = [];
-    setStatus('Connecting to the game…');
-    const ice = await getIce();
-    if (!r.active || r.isHost || r.code !== code) return;
-    try { peer && peer.destroy(); } catch (e) {}
-    const p = new Peer(undefined, { debug: 0, config: { iceServers: ice } }); peer = p;
-    p.on('open', tryConnect);
-    p.on('error', e => {
-      if (peer !== p) return;
-      if (e.type === 'peer-unavailable') {
-        if (tries < 40) { setStatus('Looking for game ' + r.code + '… ask the host to keep the game open on their screen'); schedule(3000); }
-        else setStatus('Couldn’t find game ' + r.code + '. Ask the host for a fresh link.');
-        return;
-      }
-      if (NETERR.includes(e.type)) { setStatus('Reconnecting…'); schedule(3000); }
-    });
-    p.on('disconnected', () => { if (peer === p && !document.hidden) { try { p.reconnect(); } catch (e) {} } });
+  r.join = (code, name) => {
+    r.name = clean(name, 16) || 'Player'; r.isHost = false; r.local = false; r.active = true; r.code = code; r.view = null; r.players = []; r.waiting = [];
+    L.join(code);
   };
-  function schedule(ms) { clearTimeout(retryT); retryT = setTimeout(tryConnect, ms); }
-  function tryConnect() {
-    if (r.isHost || !r.active || !peer || (hostConn && hostConn.open) || tries >= 999) return;
-    if (peer.destroyed) { r.join(r.code, r.name); return; }
-    if (peer.disconnected) { try { peer.reconnect(); } catch (e) {} schedule(2000); return; }
-    tries++;
-    const c = peer.connect(opts.prefix + r.code, { reliable: true }); hostConn = c;
-    c.on('open', () => { tries = 0; r.status = ''; c.send({ t: 'join', id: myId, name: r.name }); fire(); });
-    c.on('data', d => {
-      if (!d || typeof d !== 'object') return;
-      if (d.t === 'emit') { if (opts.onEmit) opts.onEmit(d.d); return; }
-      if (d.t === 'view') { r.view = d.v; r.players = Array.isArray(d.players) ? d.players : []; r.status = ''; fire(); }
-      else if (d.t === 'reject') { tries = 999; r.active = false; setStatus(clean(d.why, 80) || 'Couldn’t join that game.'); }
-    });
-    c.on('close', () => {
-      if (hostConn !== c) return; hostConn = null;
-      if (r.active) { r.status = 'Connection dropped — reconnecting…'; schedule(2000); }
-      fire();
-    });
-    c.on('error', () => {});
+  function onGuestData(c, d) {
+    if (d.t === 'emit') { if (opts.onEmit) opts.onEmit(d.d); return; }
+    if (d.t === 'view') { r.view = d.v; r.players = Array.isArray(d.players) ? d.players : []; r.status = ''; fire(); }
+    else if (d.t === 'wait') { r.status = clean(d.why, 160); fire(); }
+    else if (d.t === 'hostleft') { r.view = null; r.players = []; r.status = 'The host stepped out. If they pick another game, you’ll go along with them.'; fire(); }
+    else if (d.t === 'moved') { L.leave(); r.active = false; r.status = 'You’re playing in another tab on this phone.'; fire(); }
+    else if (d.t === 'reject') { L.leave(); r.active = false; r.status = clean(d.why, 80) || 'Couldn’t join that game.'; fire(); }
   }
 
   /* ---------- both ---------- */
   r.act = a => {
-    if (r.isHost) opts.onAction(myId, a);
-    else { try { if (hostConn && hostConn.open) hostConn.send({ t: 'act', a }); } catch (e) {} }
+    if (!r.isHost) return L.send(L.conn, { t: 'act', a });
+    if (a && (a.k === 'start' || a.k === 'again') && !r.local) {      // a new game starts with whoever is here now
+      admit(); listPlayers();
+      if (r.here() >= 2) for (const p of [...table.values()]) if (!p.bot && !p.connected) table.delete(p.id);
+      listPlayers();
+    }
+    opts.onAction(GN.id, a);
   };
-  r.leave = () => {
-    clearTimeout(retryT); r.active = false; r.view = null; r.players = []; r.status = '';
-    const c = hostConn, p = peer; hostConn = null; peer = null; table.clear(); hostOpened = false;
-    try { c && c.close(); } catch (e) {} try { p && p.destroy(); } catch (e) {}
-  };
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden || !r.active || !peer) return;
-    if (r.isHost) { if (peer.destroyed) hostWith(); else if (peer.disconnected) { try { peer.reconnect(); } catch (e) { hostWith(); } } }
-    else if (!(hostConn && hostConn.open)) schedule(300);
-  });
+  r.leave = () => { if (!r.local) L.leave(); r.active = false; r.local = false; r.view = null; r.players = []; r.waiting = []; r.status = ''; table.clear(); waiters.clear(); };
   return r;
 };

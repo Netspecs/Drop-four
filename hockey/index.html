@@ -97,6 +97,7 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px so
 <script src="../shared/sfx.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script src="../shared/config.js"></script>
+<script src="../shared/link.js"></script>
 <script src="../shared/room.js"></script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
@@ -148,7 +149,9 @@ const room=GameRoom({prefix:'puck-netspecs-',maxPlayers:2,onChange:()=>onRoom(),
   onAction:(pid,a)=>{if(!S||!a)return;
     if(a.k==='m'&&pid!==room.me){const[x,z]=clampHalf(1,+a.x||0,+a.z||0);S.m[1].tx=x;S.m[1].tz=z;if(a.t)S.lastPing=a.t}
     if(a.k==='again'&&S.ph==='over'){const h=S.human1;newMatch();S.human1=h}},
+  save:()=>S,load:s=>{S=s;S.human1=false;if(S.ph!=='over')S.ph='wait'},
   onPlayers:()=>{if(!S)return;const g=room.players.find(p=>p.id!==room.me&&p.connected);S.human1=!!g;
+    if(room.players.length<2&&S.ph!=='wait'){newMatch();S.ph='wait';S.human1=false}      // they left for good: back to waiting for someone
     if(g&&S.ph==='wait'){S.ph='count';S.t=3}},
   viewFor:pid=>({names:room.players.map(p=>[p.id,p.name])}),canJoin:()=>room.players.length<2,
   onEmit:d=>{if(room.isHost||!d||d.k!=='s')return;lastSnap=d;snapAt=performance.now();if(d.e)pingMs=Math.max(0,Date.now()-d.e)}});
