@@ -139,12 +139,12 @@ function startRound(){G.round++;G.k=0;G.bags=[];
 /* The host can start alone and warm up. The first friend to arrive starts a fresh game with them;
    anyone after that comes in at the next round, level with the lowest score. */
 const inNow=id=>{const p=room.players.find(x=>x.id===id);return!!p&&(p.connected||p.bot)};
-const alone=()=>!practice&&!!G&&G.phase==='play'&&!G.players.some(id=>id!==room.me&&room.players.some(x=>x.id===id&&!x.left));   // a dropped line isn't leaving
-function newcomers(){return room.players.filter(p=>p.connected&&!p.bot&&!G.players.includes(p.id)).map(p=>p.id)}
+const alone=()=>!practice&&!!G&&G.phase==='play'&&room.alone(G.players);
+const newcomers=()=>room.newcomers(G.players);
 function onPlayers(){if(!G||practice||G.phase!=='play')return;
   if(alone()&&newcomers().length){begin();G.last={n:++G.n,fresh:true};return}
   skipGone();setTimeout(botTick,0)}
-function skipGone(){let k=0;while(G&&G.phase==='play'&&k++<20){const p=room.players.find(x=>x.id===curOf());if(p&&!p.left)return;G.last={n:++G.n,by:curOf(),skipped:true};step()}}
+function skipGone(){let k=0;while(G&&G.phase==='play'&&k++<20){if(!room.gone(curOf()))return;G.last={n:++G.n,by:curOf(),skipped:true};step()}}
 function begin(){const ids=room.players.filter(p=>p.connected||p.bot).map(p=>p.id);G.players=ids;G.order=ids.slice();
   G.totals=Object.fromEntries(ids.map(id=>[id,0]));G.phase='play';G.last=null;G.round=0;startRound()}
 const curOf=()=>G.order[G.k%G.order.length];
@@ -191,7 +191,7 @@ function botTick(){clearTimeout(botT);if(!G||G.phase!=='play')return;const id=cu
     const s=botThrow(G.bags,nextBid(id),b=>ownerOf(b)===id,0.5);onAction(id,{k:'toss',a:s.a,p:s.p})},wait)}
 
 /* =================== ROOM =================== */
-const room=GameRoom({prefix:'toss-netspecs-',anytime:true,maxPlayers:4,onChange:()=>ui(),onAction,save:()=>G,load:g=>{G=g;setTimeout(botTick,1500)},viewFor,
+const room=GameRoom({prefix:'toss-netspecs-',maxPlayers:4,onChange:()=>ui(),onAction,save:()=>G,load:g=>{G=g;setTimeout(botTick,1500)},viewFor,
   onPlayers:()=>onPlayers(),canJoin:()=>!G||G.phase!=='over',playing:()=>!!G&&G.phase!=='lobby',onEmit:d=>{if(d&&d.k==='toss')startReplay(d)}});
 
 /* =================== 3D YARD =================== */

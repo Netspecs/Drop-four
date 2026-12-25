@@ -137,19 +137,30 @@ const scoreName=(s,par)=>s===1?'Hole in one!':({'-3':'Albatross!','-2':'Eagle!',
 /* =================== HOST GAME =================== */
 let G=null,practice=false,solo=false;
 function newGame(H){G={phase:'lobby',H:H||6,players:[],turn:[],hole:0,cur:null,balls:{},strokes:{},holed:{},last:null,n:0}}
-function startHole(i){G.hole=i;
+/* The host can start alone and warm up. The first friend to arrive starts a fresh round with them;
+   anyone after that comes in at the next hole, with the same card as whoever is last. */
+const alone=()=>!practice&&!!G&&G.phase!=='lobby'&&room.alone(G.players),newcomers=()=>room.newcomers(G.players);
+function onPlayers(){if(!G||practice||G.phase!=='play')return;
+  if(alone()&&newcomers().length){begin();G.last={n:++G.n,label:'',fresh:true};return}
+  skipGone();setTimeout(botTick,0)}
+function pickUp(){G.strokes[G.cur][G.hole]=MAX_STROKES;G.holed[G.cur]=true;nextUp()}
+function skipGone(){let k=0;while(G&&G.phase==='play'&&G.cur&&k++<40&&room.gone(G.cur))pickUp()}
+function seatNew(i){if(practice||i<1)return;for(const id of newcomers())if(G.players.length<4){const tot=x=>G.strokes[x].reduce((a,b)=>a+b,0),low=G.players.slice().sort((a,b)=>tot(b)-tot(a))[0];G.strokes[id]=G.strokes[low].slice(0,i);G.players.push(id);G.turn.push(id)}}
+function startHole(i){G.hole=i;seatNew(i);
   if(i>0)G.turn=G.turn.slice().sort((a,b)=>G.strokes[a][i-1]-G.strokes[b][i-1]);   // best score on the last hole tees off first
   for(const id of G.players){G.balls[id]=HOLES[i].tee.slice();G.holed[id]=false;G.strokes[id][i]=0}
   G.cur=G.turn[0]}
 function begin(){const ids=room.players.filter(p=>p.connected||p.bot).map(p=>p.id);G.players=ids;G.turn=ids.slice();
   G.strokes=Object.fromEntries(ids.map(id=>[id,[]]));G.phase='play';G.last=null;startHole(0)}
-function nextTurn(){const T=G.turn,i=T.indexOf(G.cur);
+function nextTurn(){nextUp();skipGone()}
+function nextUp(){const T=G.turn,i=T.indexOf(G.cur);
   for(let k=1;k<=T.length;k++){const id=T[(i+k)%T.length];if(!G.holed[id]){G.cur=id;return}}
+  if(G.hole+1>=G.H&&alone()){begin();return}
   if(G.hole+1>=G.H){G.phase='over';G.cur=null}else startHole(G.hole+1)}
 function onAction(pid,a){
   if(!G||!a)return;
   if(a.k==='holes'&&pid===room.me&&G.phase==='lobby'){G.H=a.h===3?3:6;room.broadcast();return}
-  if(a.k==='start'&&pid===room.me&&G.phase==='lobby'){if(room.players.filter(p=>p.connected||p.bot).length<(practice?1:2))return;begin();room.broadcast();botTick();return}
+  if(a.k==='start'&&pid===room.me&&G.phase==='lobby'){if(room.players.filter(p=>p.connected||p.bot).length<1)return;begin();room.broadcast();botTick();return}
   if(a.k==='again'&&pid===room.me&&G.phase==='over'){begin();room.broadcast();botTick();return}
   if(a.k==='skip'&&pid===room.me&&G.phase==='play'){const p=room.players.find(x=>x.id===G.cur);
     if(p&&!p.connected&&!p.bot){G.strokes[G.cur][G.hole]=MAX_STROKES;G.holed[G.cur]=true;G.last={n:++G.n,by:G.cur,label:'',hole:G.hole};nextTurn();room.broadcast();botTick()}return}
@@ -170,7 +181,7 @@ function viewFor(pid){if(!G)return null;
   const players=ids.map((id,i)=>({id,name:P[id]?P[id].name:'Golfer',bot:!!(P[id]&&P[id].bot),connected:P[id]?P[id].connected:false,color:COLORS[i%4],
     strokes:(G.strokes[id]||[]).slice(),ball:G.balls[id]||null,holed:!!G.holed[id]}));
   let winners=[];if(G.phase==='over'){const tot=p=>p.strokes.reduce((a,b)=>a+b,0),best=Math.min(...players.map(tot));winners=players.filter(p=>tot(p)===best).map(p=>p.id)}
-  return{phase:G.phase,H:G.H,me:pid,host:room.me,hole:G.hole,cur:G.cur,players,last:G.last,winners,practice}}
+  return{phase:G.phase,H:G.H,me:pid,host:room.me,hole:G.hole,cur:G.cur,players,last:G.last,winners,practice,warm:G.phase==='play'&&alone(),joining:G.phase==='play'?newcomers():[]}}
 let botT=null,replayUntil=0;
 function botTick(){clearTimeout(botT);if(!G||G.phase!=='play')return;const p=room.players.find(x=>x.id===G.cur);if(!p||!p.bot)return;
   const wait=Math.max(1100,replayUntil-performance.now()+(G.last&&G.last.sunk?2200:1100));
@@ -178,7 +189,7 @@ function botTick(){clearTimeout(botT);if(!G||G.phase!=='play')return;const p=roo
 
 /* =================== ROOM =================== */
 const room=GameRoom({prefix:'golf-netspecs-',maxPlayers:4,onChange:()=>ui(),onAction,save:()=>G,load:g=>{G=g;setTimeout(botTick,1500)},viewFor,
-  canJoin:()=>!G||G.phase==='lobby',onEmit:d=>{if(d&&d.k==='roll')startReplay(d)}});
+  onPlayers:()=>onPlayers(),canJoin:()=>!G||G.phase!=='over',playing:()=>!!G&&G.phase!=='lobby',onEmit:d=>{if(d&&d.k==='roll')startReplay(d)}});
 
 /* =================== 3D COURSE =================== */
 const canvas=$('course');
@@ -358,6 +369,7 @@ function ui(){
   $('wait').hidden=true;$('lobby').hidden=true;$('hud').style.display='block';
   const prev=shown;shown=v;
   if(v.last&&v.last.n>lastN){const L=v.last;
+    if(prev&&L.fresh)flash('Game on!','Everyone starts from zero','#2a9d3a');
     if(prev&&L.label){const good=L.sunk&&L.strokes<=HOLES[L.hole].par;flash(L.label,(L.by===v.me?'You':nameOf(L.by))+(L.sunk?' · '+L.strokes+(L.strokes===1?' stroke':' strokes'):L.water?' · +1 stroke':''),good?'#2a9d3a':L.water?'#2477d6':'#e63946');
       if(L.label==='Hole in one!'||(L.sunk&&L.strokes<HOLES[L.hole].par)){SFX.play('win');SFX.play('cheer')}else if(L.sunk&&L.strokes===HOLES[L.hole].par)SFX.play('clap')}
     lastN=L.n}
@@ -382,10 +394,10 @@ function ui(){
     if(room.isHost)acts.append(btn('Play again',()=>room.act({k:'again'})));acts.append(btn('Scorecard',openCard,'ghost'),btn('Leave',leave,'ghost'))}
   else{const curP=v.players.find(p=>p.id===v.cur);const mine=v.cur===v.me;
     main=mine?'Your turn':(curP?curP.name:'…')+(curP&&!curP.connected&&!curP.bot?' is away':' is up');
-    sub='Hole '+(v.hole+1)+' of '+v.H+' · Par '+h.par+(curP?' · Stroke '+((curP.strokes[v.hole]||0)+1):'');
+    sub=v.warm?'Warm-up. The round starts fresh when a friend joins':v.joining&&v.joining.includes(v.me)?'You’re in from the next hole':'Hole '+(v.hole+1)+' of '+v.H+' · Par '+h.par+(curP?' · Stroke '+((curP.strokes[v.hole]||0)+1):'');
     if(mine){hint.hidden=false;hint.textContent='Drag back from anywhere, let go to putt';const key=v.hole+':'+(curP.strokes[v.hole]||0);if(lastTurn!==key&&v.players.length>1)SFX.play('go');lastTurn=key}
     if(room.isHost&&curP&&!curP.connected&&!curP.bot)acts.append(btn('Skip '+curP.name,()=>room.act({k:'skip'}),'ghost'));
-    acts.append(btn(camMode==='hole'?'Close up':'Whole hole',()=>{camMode=camMode==='hole'?'ball':'hole';ui()},'ghost'),btn('Menu',openMenu,'ghost'))}
+    if(v.warm&&!solo)acts.append(btn('Invite',share));acts.append(btn(camMode==='hole'?'Close up':'Whole hole',()=>{camMode=camMode==='hole'?'ball':'hole';ui()},'ghost'),btn('Menu',openMenu,'ghost'))}
   st.append(main);if(sub){const s=document.createElement('small');s.textContent=sub;st.append(s)}
 }
 function openCard(){const v=shown;if(!v)return;const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -406,9 +418,9 @@ function showWait(v){
   for(const s of $('seg').children){s.setAttribute('aria-pressed',v?String(+s.dataset.h===v.H):'false');s.disabled=!room.isHost}
   const b=$('wBtns');b.innerHTML='';const n=v?room.here():0;
   if(!v)$('wNote').textContent=room.status||'Connecting…';
-  else if(room.isHost){$('wNote').textContent=room.status||(n<2?'Waiting for golfers — share the link, or add a computer.':n+' golfers ready.');
+  else if(room.isHost){$('wNote').textContent=room.status||(n<2?'Start now and warm up, or add a computer.':n+' golfers ready. More can join after you start.');
     if(v.players.length<4)b.append(btn('Add computer',()=>room.addBot(['Putt Putt','Birdie Bot','Lucky Lou','Hole-in-Juan'][Math.floor(Math.random()*4)]),'ghost'));
-    const s=btn('Start',()=>room.act({k:'start'}));if(n<2)s.disabled=true;b.append(s)}
+    }
   else $('wNote').textContent='You’re in! Waiting for the host to start…';
   b.append(btn('Leave',leave,'ghost'))}
 for(const s of $('seg').children)s.addEventListener('click',()=>room.act({k:'holes',h:+s.dataset.h}));

@@ -4,8 +4,8 @@
    - Someone who opens a link sees one box for their name and one Join button.
    - The host sees a big Invite button and a code to scan, so people in the same room
      never need a text message.
-   - In games for more than two, the host says how many are playing and the game starts
-     by itself when that many are in and the host is back on the screen.
+   - The host can start right away and friends join as they arrive. If a friend is in before
+     the host has started, the game starts by itself once the host is back on the screen.
    - One link lasts the whole night: when the host picks another game, everyone goes along. */
 (function () {
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -35,12 +35,11 @@
 .gn-small{font-size:14px;color:#4d5d75;margin:6px 0 0!important}
 .gn-small b{letter-spacing:3px;color:#142033;font-size:17px}
 .gn-how{margin-top:12px;padding-top:12px;border-top:1px solid #dde6f3}
-.gn-pick{display:flex;gap:6px;margin-top:6px}
-.gn-pick button{flex:1;min-height:42px;border-radius:12px;border:1.5px solid #cfdaeb;background:#fff;color:#142033;font:700 16px system-ui,sans-serif;cursor:pointer;padding:0 4px}
-.gn-pick button[aria-pressed=true]{background:#1f4fd1;border-color:#1f4fd1;color:#fff}
 .gn-count{font-weight:700;font-size:18px;margin:10px 0 0!important;color:#142033!important}
 .gn-dots::after{content:"";display:block;width:34px;height:34px;margin:4px auto 14px;border-radius:50%;border:4px solid #cfdaeb;border-top-color:#1f4fd1;animation:gnspin 1s linear infinite}
 @keyframes gnspin{to{transform:rotate(1turn)}}
+.gn-b.gn-again{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom) + 76px);z-index:30;min-height:42px}
+.gn-b[hidden]{display:none!important}
 .gn-pill{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translateX(-50%);z-index:45;background:#142033;color:#fff;border-radius:999px;padding:9px 18px;font:600 15px/1.3 system-ui,sans-serif;max-width:92vw;text-align:center;box-shadow:0 10px 24px -10px rgba(0,0,0,.7)}
 .gn-hide{display:none!important}
 @media (prefers-reduced-motion:reduce){.gn-dots::after{animation-duration:4s!important}}`;
@@ -70,42 +69,32 @@
   };
 
   /* ---------- the invite box ---------- */
-  let want = 2, count = -1, qrOn = null, qrFor = '';
-  try { want = Math.max(0, Math.min(6, parseInt(localStorage.getItem('gn-want') || '2', 10) || 0)); } catch (e) {}
+  let count = -1, qrOn = null, qrFor = '';
   const box = el('div', 'gn-box'), bInvite = btn('Invite someone', 'gn-big', () => GN.share());
   const two = el('div', 'gn-two'), bQr = btn('', 'gn-lite', () => { qrOn = !showQr(); paint(); }), bCopy = btn('Copy link', 'gn-lite', () => copy());
   two.append(bQr, bCopy);
   const qr = el('div'), qrPic = el('div', 'gn-qr'), qrTip = el('p', 'gn-small', 'In the same room? They point their phone’s camera at this. No text needed.');
   qr.append(qrPic, qrTip);
   const codeLine = el('p', 'gn-small'), queue = el('p', 'gn-small');
-  const how = el('div', 'gn-how'), howQ = el('div', '', 'How many are playing?'), pick = el('div', 'gn-pick'), countP = el('p', 'gn-count'), bHold = btn('Wait, not yet', 'gn-lite', () => { if (G.anytime) { held = true; count = -1; tell(); paint(); } else setWant(0); });
-  const bStart = btn('Start now', 'gn-big gn-go', () => G.act({ k: 'start' })); let held = false;
-  howQ.style.fontWeight = '700'; how.append(howQ, pick, bStart, countP, bHold);
+  const how = el('div', 'gn-how'), countP = el('p', 'gn-count'), bHold = btn('Wait, not yet', 'gn-lite', () => { held = true; count = -1; tell(); paint(); });
+  const bStart = btn('Start now', 'gn-big gn-go', () => { if (sheetUp()) { sheetHid = true; paint(); } else G.act({ k: 'start' }); }); let held = false;
+  how.append(bStart, countP, bHold);
   box.append(bInvite, two, qr, codeLine, queue, how);
   const showQr = () => qrOn === null ? !!G && G.isHost && humans() < 2 : qrOn;
-  function setWant(n) { want = n; count = -1; try { localStorage.setItem('gn-want', String(n)); } catch (e) {} tell(); paint(); }
   function drawQr() {
     if (qrFor === G.link() || typeof qrcode === 'undefined') return; qrFor = G.link();
     const q = qrcode(0, 'M'); q.addData(qrFor); q.make(); qrPic.innerHTML = q.createSvgTag({ cellSize: 4, margin: 8, scalable: true });
     qrPic.setAttribute('role', 'img'); qrPic.setAttribute('aria-label', 'Code to scan to join the game');
   }
   function paintBox() {
-    const many = G.isRoom && G.max > 2, host = G.isHost; bInvite.hidden = !host;
+    const host = G.isHost; bInvite.hidden = !host;
     const on = showQr(); qr.hidden = !on; bQr.textContent = on ? 'Hide code' : 'Scan to join'; if (on) drawQr();
     codeLine.replaceChildren('Game code ', el('b', '', G.code));
     queue.hidden = !(G.waiting && G.waiting.length); queue.textContent = queue.hidden ? '' : list(G.waiting) + (G.waiting.length > 1 ? ' are' : ' is') + ' waiting for the next game.';
-    how.hidden = !many || !inLobby(); if (how.hidden) return;
-    const m = host ? { want, count } : (G.meta || { want: 0, count: -1 });
-    howQ.hidden = pick.hidden = !host || G.anytime; bStart.hidden = !host || !G.anytime; bHold.hidden = !host || m.count < 0;
-    if (host) {
-      if (pick.children.length !== G.max) { pick.replaceChildren(); for (const n of [...Array(G.max - 1).keys()].map(i => i + 2).concat(0)) { const b = el('button', '', n ? String(n) : 'Not sure'); b.type = 'button'; b.dataset.n = n; b.style.flex = n ? '1' : '2'; b.addEventListener('click', () => setWant(n)); pick.append(b); } }
-      for (const b of pick.children) b.setAttribute('aria-pressed', String(+b.dataset.n === want));
-    }
-    const here = humans();
-    countP.textContent = G.anytime && m.count < 0 ? (host ? 'Friends jump in when they open the link.' : 'You’re in! ' + here + ' here so far.')
-      : m.count >= 0 ? (G.anytime ? 'Starting in ' + Math.max(1, m.count) + '…' : 'Everyone’s here! Starting in ' + Math.max(1, m.count) + '…')
-      : m.want ? here + ' of ' + m.want + ' here. ' + (here < m.want ? 'It starts by itself when everyone’s in.' : '')
-      : host ? 'Tap Start when everyone’s in.' : here + ' here so far. The host starts the game.';
+    const sheet = sheetUp(), c = host ? count : G.meta ? G.meta.count : -1, here = humans();
+    how.hidden = !(sheet || inLobby() || (G.isRoom && G.idle && G.idle())); if (how.hidden) return;
+    bStart.hidden = !host; bHold.hidden = !host || c < 0;
+    countP.textContent = c >= 0 ? 'Starting in ' + Math.max(1, c) + '…' : host ? (sheet || G.max === 2 ? 'Your friend jumps in when they open the link.' : 'Friends jump in when they open the link.') : 'You’re in! ' + here + ' here so far.';
   }
 
   /* ---------- cards over the page ---------- */
@@ -124,16 +113,18 @@
   }
 
   /* Two-player games: the host's invite sits over the board until the friend is in. */
-  let sheetHid = false;
+  let sheetHid = false; const sheetUp = () => { const o = $('gn-sheet'); return !!o && !o.hidden; };
+  const bAgain = btn('Invite', 'gn-again', () => { sheetHid = false; paint(); }); bAgain.hidden = true;
   function paintSheet() {
     const embedded = placeBox(), o = over('gn-sheet');
     const need = !embedded && G.isHost && G.connected !== undefined && humans() < 2 && !(G.isRoom && G.here() >= 2);
+    if (!bAgain.parentNode) document.body.append(bAgain); bAgain.hidden = !need || !sheetHid;
     if (!need) { o.hidden = true; sheetHid = false; return; }
-    if (sheetHid) return;
+    if (sheetHid) { o.hidden = true; return; }
     if (!o.firstChild) { const c = el('div', 'gn-card'); c.append(el('h2'), el('p'), box, btn('Leave', 'gn-text', () => quit())); o.append(c); }
     const back = G.isRoom ? others().map(p => p.name)[0] : G.lastName;
     o.querySelector('h2').textContent = back ? 'Waiting for ' + back : 'Invite a friend';
-    o.querySelector('p').textContent = G.status || (back ? 'They dropped off and get back in by themselves. The game is saved.' : 'The game starts by itself when they join. You can leave this screen to send the link, then come back.');
+    o.querySelector('p').textContent = G.status || (back ? 'They dropped off and get back in by themselves. The game is saved.' : 'Send the link, then start. They join as soon as they open it.');
     o.hidden = false;
   }
   function placeBox() {
@@ -158,11 +149,11 @@
   }
 
   /* ---------- starting by itself ---------- */
-  function tell() { if (G && G.isHost && G.isRoom && !G.local) { const m = { want: G.anytime ? 2 : want, count }; if (JSON.stringify(m) !== JSON.stringify(G.meta || null)) { G.meta = m; if (G.active) G.broadcast(); } } }
+  function tell() { if (G && G.isHost && G.isRoom && !G.local) { const m = { count }; if (JSON.stringify(m) !== JSON.stringify(G.meta || null)) { G.meta = m; if (G.active) G.broadcast(); } } }
   setInterval(() => {
     if (!live() || !G.isHost || !G.isRoom || G.max < 3) return;
-    const need = G.anytime ? (held ? 0 : 2) : want;
-    if (!inLobby() || !need || humans() < Math.min(need, G.max) || document.hidden) { if (count !== -1) { count = -1; tell(); paint(); } return; }
+    if (!inLobby()) held = false;
+    if (!inLobby() || held || humans() < 2 || document.hidden) { if (count !== -1) { count = -1; tell(); paint(); } return; }
     count = count < 0 ? 5 : count - 1;
     if (count <= 0) { count = 0; G.act({ k: 'start' }); if (inLobby()) { tell(); paint(); } return; }
     sfx('beep'); tell(); paint();
@@ -173,7 +164,7 @@
   function paint() {
     if (!G || painting || !document.body) return; painting = true;
     try {
-      if (!live()) { box.hidden = true; over('gn-sheet').hidden = true; paintVeil(); if (!G.active) seen = 0; return; }
+      if (!live()) { box.hidden = true; bAgain.hidden = true; over('gn-sheet').hidden = true; paintVeil(); if (!G.active) seen = 0; return; }
       if (G.isHost && G.isRoom) tell();
       paintSheet(); paintBox(); paintVeil();
       const cb = $('codebox'); if (cb) cb.classList.add('gn-hide');

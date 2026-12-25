@@ -425,7 +425,7 @@ function showWait(v){
   if(!v){$('wNote').textContent=room.status||'Connecting…';b.append(btn('Leave',leave,'ghost'));return}
   if(room.isHost){$('wNote').textContent=room.status||(n<2?'Waiting for players — share the link, or add a computer player.':n+' players at the table. Start when everyone is here.');
     if(v.seats.length<6)b.append(btn('Add computer',()=>room.addBot(['Robo Rita','Captain Byte','Sir Shuffles','Dot Matrix','Ace Bot'][Math.floor(Math.random()*5)]),'ghost'));
-    const s=btn('Start game',()=>room.act({k:'start'}));if(n<2)s.disabled=true;b.append(s)}
+    }
   else $('wNote').textContent=room.status||'You’re in! Waiting for the host to start…';
   b.append(btn('Leave',leave,'ghost'));
 }

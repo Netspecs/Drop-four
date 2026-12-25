@@ -389,7 +389,7 @@ function showWait(v){
   if(!v)$('wNote').textContent=room.status||'Connecting…';
   else if(room.isHost){$('wNote').textContent=room.status||(n<2?'Waiting for racers — share the link, or add a computer car.':n+' racers on the grid.');
     if(v.racers.length<4)b.append(btn('Add computer',()=>room.addBot(['Turbo Tom','Zippy','Rusty','Nitro Nell','Bolt'][Math.floor(Math.random()*5)]),'ghost'));
-    const s=btn('Start race',()=>room.act({k:'start'}));if(n<2)s.disabled=true;b.append(s)}
+    }
   else $('wNote').textContent='You’re on the grid! Waiting for the host to start…';
   b.append(btn('Leave',leave,'ghost'))}
 for(const s of $('seg').children)s.addEventListener('click',()=>room.act({k:'laps',l:+s.dataset.l}));
