@@ -97,6 +97,7 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px so
 <script src="../shared/sfx.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script src="../shared/config.js"></script>
+<script src="../shared/link.js"></script>
 <script src="../shared/room.js"></script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
@@ -121,7 +122,8 @@ function seat(){const ids=room.players.map(p=>p.id);G.seats=ids.slice(0,2)}
 function other(id){return G.seats.find(x=>x!==id)}
 function startPlacing(){G.phase='place';G.fleets={};G.ready={};G.shots={};G.winner=null;G.last=null;
   for(const id of G.seats){G.shots[id]={};const p=room.players.find(x=>x.id===id);if(p&&p.bot){G.fleets[id]=randomFleet();G.ready[id]=true}}}
-function onPlayers(){if(!G)return;seat();if(G.phase==='wait'&&G.seats.length===2)startPlacing()}
+function onPlayers(){if(!G)return;const was=G.seats.join();seat();if(was&&G.seats.join()!==was&&G.phase!=='wait'){newGame(G.round);seat()}   // someone left for good, or a new opponent sat down
+  if(G.phase==='wait'&&G.seats.length===2)startPlacing()}
 function onAction(pid,a){
   if(!G||!a||!G.seats.includes(pid))return;
   if(a.k==='ready'&&G.phase==='place'){const f=validFleet(a.ships);if(!f)return;G.fleets[pid]=f;G.ready[pid]=true;
@@ -170,7 +172,7 @@ function botTarget(id){const shots=G.shots[id],opp=other(id),sunk=new Set();
 }
 
 /* =================== ROOM =================== */
-const room=GameRoom({prefix:'fleet-netspecs-',maxPlayers:2,onChange:()=>ui(),onAction,onPlayers:()=>onPlayers(),viewFor,canJoin:()=>!G||G.seats.length<2});
+const room=GameRoom({prefix:'fleet-netspecs-',maxPlayers:2,onChange:()=>ui(),onAction,save:()=>G,load:g=>{G=g;setTimeout(botTick,1500)},onPlayers:()=>onPlayers(),viewFor,canJoin:()=>!G||G.seats.length<2});
 
 /* =================== 3D SCENE =================== */
 const canvas=$('sea');
@@ -381,7 +383,7 @@ const nick=()=>{const n=$('nick').value.trim().slice(0,16);try{localStorage.setI
 function go(){$('lobby').style.display='none'}
 function needLib(){if(room.ready())return false;$('lobbyNote').textContent='Couldn’t load the connection library. Check your internet and reload.';return true}
 $('create').addEventListener('click',()=>{if(needLib())return;solo=false;newGame();go();room.host(nick());seat()});
-$('solo').addEventListener('click',()=>{if(needLib())return;solo=true;newGame();go();room.host(nick());room.addBot('Admiral Bot');onPlayers();room.broadcast()});
+$('solo').addEventListener('click',()=>{if(needLib())return;solo=true;newGame();go();room.host(nick(),{local:true});room.addBot('Admiral Bot');onPlayers();room.broadcast()});
 $('join').addEventListener('click',()=>{const c=$('code').value.trim().toUpperCase();
   if(!/^[A-Z0-9]{4}$/.test(c)){$('lobbyNote').textContent='Enter the 4-letter code from your friend’s screen.';return}
   if(needLib())return;solo=false;G=null;go();room.join(c,nick())});

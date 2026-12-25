@@ -130,6 +130,7 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1.5px 
 <script src="../shared/sfx.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script src="../shared/config.js"></script>
+<script src="../shared/link.js"></script>
 <script src="../shared/room.js"></script>
 <script src="rules.js"></script>
 <script type="module">
@@ -192,7 +193,7 @@ function botTick(){clearTimeout(botT);if(!G||G.phase!=='play')return;const id=cu
     else onAction(id,{k:'pass'})},1700+Math.random()*900)}
 
 /* =================== ROOM =================== */
-const room=GameRoom({prefix:'towers-netspecs-',maxPlayers:4,onChange:()=>ui(),onAction,viewFor,
+const room=GameRoom({prefix:'towers-netspecs-',maxPlayers:4,onChange:()=>ui(),onAction,save:()=>G,load:g=>{G=g;setTimeout(botTick,1500)},viewFor,
   canJoin:()=>!G||G.phase==='lobby',onEmit:d=>{if(d&&d.k==='reject'&&d.to===(room.view&&room.view.me)){waiting=false;say(d.err,'bad');SFX.play('buzz');ui()}}});
 
 /* =================== 3D BOARD =================== */
@@ -417,10 +418,10 @@ function showWait(v){
     const nm=document.createElement('span');nm.className='nm';nm.textContent=p.name+(p.id===v.me?' (you)':'');
     const tg=document.createElement('span');tg.className='tag';tg.textContent=p.bot?'Computer':p.id===v.host?'Host':p.connected?'Ready':'Reconnecting…';li.append(d,nm,tg);
     if(room.isHost&&p.id!==room.me){const x=document.createElement('button');x.textContent='Remove';x.addEventListener('click',()=>room.removePlayer(p.id));li.append(x)}list.append(li)});
-  const b=$('wBtns');b.innerHTML='';const n=v?v.players.length:0;
+  const b=$('wBtns');b.innerHTML='';const n=v?room.here():0;
   if(!v)$('wNote').textContent=room.status||'Connecting…';
   else if(room.isHost){$('wNote').textContent=room.status||(dictState==='loading'?'Loading the word list…':dictState==='failed'?'Couldn’t load the word list. Check your internet and reload.':n<2?'Waiting for players. Share the link, or add a computer.':n+' players ready.');
-    if(n<4)b.append(btn('Add computer',()=>room.addBot(['Wordsworth','Professor Tile','Spelling Bee','Auntie Vowel'].find(x=>!v.players.some(p=>p.name===x))||'Computer'),'ghost'));
+    if(v.players.length<4)b.append(btn('Add computer',()=>room.addBot(['Wordsworth','Professor Tile','Spelling Bee','Auntie Vowel'].find(x=>!v.players.some(p=>p.name===x))||'Computer'),'ghost'));
     b.append(btn('Start',()=>room.act({k:'start'}),'',n<2||dictState!=='ready'))}
   else $('wNote').textContent='You’re in! Waiting for the host to start…';
   b.append(btn('Leave',leave,'ghost'))}
@@ -431,7 +432,7 @@ const nick=()=>{const n=$('nick').value.trim().slice(0,16);try{localStorage.setI
 function needLib(){if(room.ready())return false;$('lobbyNote').textContent='Couldn’t load the connection library. Check your internet and reload.';return true}
 function reset(){shown=null;pend=[];sel=null;swapMode=false;marks.clear();waiting=false;lastN=0;overSound=-1;order=[];lastTurnKey='';syncBoard(WT.emptyBoard(),[]);syncPending();flashQ=[];$('sheet').hidden=true}
 $('create').addEventListener('click',()=>{if(needLib())return;solo=false;reset();newGame();room.host(nick())});
-$('solo').addEventListener('click',()=>{if(needLib())return;solo=true;reset();newGame();room.host(nick());room.addBot('Wordsworth');
+$('solo').addEventListener('click',()=>{if(needLib())return;solo=true;reset();newGame();room.host(nick(),{local:true});room.addBot('Wordsworth');
   const go=()=>{if(dictState==='ready')room.act({k:'start'});else if(dictState==='loading')setTimeout(go,200);else showWait(room.view)};go()});
 $('join').addEventListener('click',()=>{const c=$('code').value.trim().toUpperCase();
   if(!/^[A-Z0-9]{4}$/.test(c)){$('lobbyNote').textContent='Enter the 4-letter code from the host’s screen.';return}

@@ -120,6 +120,7 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1.5px 
 <script src="../shared/sfx.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script src="../shared/config.js"></script>
+<script src="../shared/link.js"></script>
 <script src="../shared/room.js"></script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
@@ -178,7 +179,7 @@ function botTick(){clearTimeout(botT);if(!G||G.phase!=='play')return;const id=cu
     const s=botThrow(G.bags,nextBid(id),b=>ownerOf(b)===id,0.5);onAction(id,{k:'toss',a:s.a,p:s.p})},wait)}
 
 /* =================== ROOM =================== */
-const room=GameRoom({prefix:'toss-netspecs-',maxPlayers:4,onChange:()=>ui(),onAction,viewFor,
+const room=GameRoom({prefix:'toss-netspecs-',maxPlayers:4,onChange:()=>ui(),onAction,save:()=>G,load:g=>{G=g;setTimeout(botTick,1500)},viewFor,
   canJoin:()=>!G||G.phase==='lobby',onEmit:d=>{if(d&&d.k==='toss')startReplay(d)}});
 
 /* =================== 3D YARD =================== */
@@ -374,10 +375,10 @@ function showWait(v){
     const tg=document.createElement('span');tg.className='tag';tg.textContent=p.bot?'Computer':p.id===v.host?'Host':p.connected?'Ready':'Reconnecting…';li.append(d,nm,tg);
     if(room.isHost&&p.id!==room.me){const x=document.createElement('button');x.textContent='Remove';x.addEventListener('click',()=>room.removePlayer(p.id));li.append(x)}list.append(li)});
   for(const s of $('seg').children){s.setAttribute('aria-pressed',v?String(+s.dataset.t===v.target):'false');s.disabled=!room.isHost}
-  const b=$('wBtns');b.innerHTML='';const n=v?v.players.length:0;
+  const b=$('wBtns');b.innerHTML='';const n=v?room.here():0;
   if(!v)$('wNote').textContent=room.status||'Connecting…';
   else if(room.isHost){$('wNote').textContent=room.status||(n<2?'Waiting for players — share the link, or add a computer.':n+' players ready.');
-    if(n<4)b.append(btn('Add computer',()=>room.addBot(['Sandbagger','Lucky Lou','Hole Hunter','Backyard Bob'][Math.floor(Math.random()*4)]),'ghost'));
+    if(v.players.length<4)b.append(btn('Add computer',()=>room.addBot(['Sandbagger','Lucky Lou','Hole Hunter','Backyard Bob'][Math.floor(Math.random()*4)]),'ghost'));
     const s=btn('Start',()=>room.act({k:'start'}));if(n<2)s.disabled=true;b.append(s)}
   else $('wNote').textContent='You’re in! Waiting for the host to start…';
   b.append(btn('Leave',leave,'ghost'))}
@@ -389,8 +390,8 @@ const nick=()=>{const n=$('nick').value.trim().slice(0,16);try{localStorage.setI
 function needLib(){if(room.ready())return false;$('lobbyNote').textContent='Couldn’t load the connection library. Check your internet and reload.';return true}
 function reset(){overSound=-1;shown=null;lastN=0;lastTurn='';holding=false;replay=null;waiting=false;lastRid=0;lastP=null;shownRound=0;clearBags();flashQ=[];camT='throw'}
 $('create').addEventListener('click',()=>{if(needLib())return;solo=practice=false;reset();newGame(21);room.host(nick())});
-$('solo').addEventListener('click',()=>{if(needLib())return;solo=true;practice=false;reset();newGame(21);room.host(nick());room.addBot('Sandbagger');room.act({k:'start'})});
-$('practice').addEventListener('click',()=>{if(needLib())return;solo=true;practice=true;reset();newGame(21);room.host(nick());room.act({k:'start'})});
+$('solo').addEventListener('click',()=>{if(needLib())return;solo=true;practice=false;reset();newGame(21);room.host(nick(),{local:true});room.addBot('Sandbagger');room.act({k:'start'})});
+$('practice').addEventListener('click',()=>{if(needLib())return;solo=true;practice=true;reset();newGame(21);room.host(nick(),{local:true});room.act({k:'start'})});
 $('join').addEventListener('click',()=>{const c=$('code').value.trim().toUpperCase();
   if(!/^[A-Z0-9]{4}$/.test(c)){$('lobbyNote').textContent='Enter the 4-letter code from the host’s screen.';return}
   if(needLib())return;solo=practice=false;G=null;reset();room.join(c,nick());showWait(null)});

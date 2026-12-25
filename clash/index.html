@@ -132,6 +132,7 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px so
 <script src="../shared/sfx.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script src="../shared/config.js"></script>
+<script src="../shared/link.js"></script>
 <script src="../shared/room.js"></script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
@@ -228,7 +229,7 @@ function bots(){
     onAction(id,{k:'play',id:card.id,color});
   },900+Math.random()*700);
 }
-const room=GameRoom({prefix:'clash-netspecs-',maxPlayers:6,onChange:()=>ui(),onAction,viewFor,
+const room=GameRoom({prefix:'clash-netspecs-',maxPlayers:6,onChange:()=>ui(),onAction,save:()=>G,load:g=>{G=g;setTimeout(bots,1500)},viewFor,
   onPlayers:()=>{if(G&&G.phase==='play'){/* a player dropped or came back */}},canJoin:()=>!G||G.phase==='lobby'});
 
 /* =================== CARD ART =================== */
@@ -418,10 +419,10 @@ function showWait(v){
     li.append(av,nm,tg);
     if(room.isHost&&s.id!==room.me){const x=document.createElement('button');x.textContent='Remove';x.addEventListener('click',()=>room.removePlayer(s.id));li.append(x)}
     list.append(li)});
-  const n=v?v.seats.length:0,b=$('wBtns');b.innerHTML='';
+  const n=v?room.here():0,b=$('wBtns');b.innerHTML='';
   if(!v){$('wNote').textContent=room.status||'Connecting…';b.append(btn('Leave',leave,'ghost'));return}
   if(room.isHost){$('wNote').textContent=room.status||(n<2?'Waiting for players — share the link, or add a computer player.':n+' players at the table. Start when everyone is here.');
-    if(n<6)b.append(btn('Add computer',()=>room.addBot(['Robo Rita','Captain Byte','Sir Shuffles','Dot Matrix','Ace Bot'][Math.floor(Math.random()*5)]),'ghost'));
+    if(v.seats.length<6)b.append(btn('Add computer',()=>room.addBot(['Robo Rita','Captain Byte','Sir Shuffles','Dot Matrix','Ace Bot'][Math.floor(Math.random()*5)]),'ghost'));
     const s=btn('Start game',()=>room.act({k:'start'}));if(n<2)s.disabled=true;b.append(s)}
   else $('wNote').textContent=room.status||'You’re in! Waiting for the host to start…';
   b.append(btn('Leave',leave,'ghost'));
@@ -433,7 +434,7 @@ $('nick').value=(()=>{try{return localStorage.getItem('gn-name')||''}catch(e){re
 const nick=()=>{const n=$('nick').value.trim().slice(0,16);try{localStorage.setItem('gn-name',n)}catch(e){}return n||'Player'};
 function needLib(){if(room.ready())return false;$('lobbyNote').textContent='Couldn’t load the connection library. Check your internet and reload.';return true}
 $('create').addEventListener('click',()=>{if(needLib())return;solo=false;newTable();lastN=0;room.host(nick())});
-$('solo').addEventListener('click',()=>{if(needLib())return;solo=true;newTable();lastN=0;room.host(nick());for(const n of['Robo Rita','Captain Byte','Sir Shuffles'])room.addBot(n);room.act({k:'start'})});
+$('solo').addEventListener('click',()=>{if(needLib())return;solo=true;newTable();lastN=0;room.host(nick(),{local:true});for(const n of['Robo Rita','Captain Byte','Sir Shuffles'])room.addBot(n);room.act({k:'start'})});
 $('join').addEventListener('click',()=>{const c=$('code').value.trim().toUpperCase();
   if(!/^[A-Z0-9]{4}$/.test(c)){$('lobbyNote').textContent='Enter the 4-letter code from the host’s screen.';return}
   if(needLib())return;solo=false;G=null;lastN=0;room.join(c,nick());showWait(null)});
