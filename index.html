@@ -75,6 +75,14 @@ h1 span{color:var(--yel)}
 </header>
 
 <style>
+.night{background:var(--yel);color:#3a2a00}
+.night .in{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+.night p{margin:0;font-size:18px;line-height:1.35}.night b{display:block;font-size:22px}
+.night a,.night button{font:600 16px Fredoka,system-ui,sans-serif;min-height:46px;padding:0 18px;border-radius:14px;border:0;background:#3a2a00;color:#fff;text-decoration:none;display:inline-flex;align-items:center;cursor:pointer}
+.night button{background:none;color:#3a2a00;text-decoration:underline;padding:0 6px}
+</style>
+<section class="band night" id="night" hidden style="padding-block:18px"><div class="in"><p><b id="nWho"></b><span id="nWhat"></span></p><span><a id="nBack" hidden>Back to your game</a> <button id="nEnd">Done for tonight</button></span></div></section>
+<style>
 h2{font-size:clamp(28px,4vw,38px);line-height:1.1;margin:0 0 6px}
 .sec-sub{color:var(--muted);margin:0 0 24px}
 .shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:22px}
@@ -105,7 +113,7 @@ h2{font-size:clamp(28px,4vw,38px);line-height:1.1;margin:0 0 6px}
 <main class="band" id="games">
   <div class="in">
     <h2>Games</h2>
-    <p class="sec-sub">More games are on the way. Every game works the same way: start, share, play.</p>
+    <p class="sec-sub">More games are on the way. Every game works the same way: start, invite, play.</p>
     <div class="shelf">
       <a class="game" href="derby/">
         <div class="art" style="background:radial-gradient(ellipse at 50% 40%,#d9a066,#8a5a2b 80%)"><svg viewBox="0 0 220 170" aria-hidden="true">
@@ -274,8 +282,8 @@ footer{padding:22px max(5vw,16px) 36px;color:var(--muted);font-size:14px;text-al
     <h2>How it works</h2>
     <ol class="steps">
       <li><b>Start a game</b><span>Pick a game and tap Start an online game.</span></li>
-      <li><b>Share the link</b><span>Tap Share link and text it. Then come back to the game and keep it open.</span></li>
-      <li><b>Play</b><span>Your friend opens the link and taps Join. Moves show up on both phones.</span></li>
+      <li><b>Invite people</b><span>In the same room, they scan the code on your screen. Anywhere else, tap Invite someone and text the link. Your game waits for you to come back.</span></li>
+      <li><b>Play</b><span>They tap Join, and the game starts by itself when everyone’s in. When you pick another game, they come along. No new link needed.</span></li>
     </ol>
     <p class="tip">Works over WiFi or cellular. If a game won’t connect, try switching one phone to cellular. Most games also have a computer opponent or a solo mode, and every game has sound effects you can mute with the speaker button.</p>
   </div>
@@ -283,6 +291,18 @@ footer{padding:22px max(5vw,16px) 36px;color:var(--muted);font-size:14px;text-al
 <footer>Netspecs Game Night · Made in Lacey, WA</footer>
 
 <script>
+{
+/* A game night in progress: the next game picked here brings everyone along (see shared/link.js). */
+let p=null;try{p=JSON.parse(localStorage.getItem('gn-host')||'null')}catch(e){}
+if(p&&/^[A-Z0-9]{4}$/.test(p.code)&&/^[a-z][a-z-]{1,20}$/.test(p.g)&&Date.now()-p.t<12*36e5&&Array.isArray(p.crew)&&p.crew.length){
+  const a=p.crew.map(String),who=a.length<2?a[0]:a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+  document.getElementById('nWho').textContent='You’re playing with '+who;
+  document.getElementById('nWhat').textContent=a.length>1?'Pick the next game and they come along. In 2-player games the others wait their turn.':'Pick the next game and they come along.';
+  if(p.save){const b=document.getElementById('nBack');b.href=p.g+'/?g='+p.code;b.hidden=false}
+  const cards=[...document.querySelectorAll('a.game')];for(const c of cards)c.href=c.getAttribute('href')+'?crew=1';
+  document.getElementById('nEnd').addEventListener('click',()=>{try{localStorage.removeItem('gn-host')}catch(e){}for(const c of cards)c.href=c.getAttribute('href').split('?')[0];document.getElementById('night').hidden=true});
+  document.getElementById('night').hidden=false}
+}
 {
 /* Mini boards for the game boxes */
 const R='#e63946',Y='#ffc93c',E='#dbe8f7';

@@ -94,11 +94,13 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px so
 </div>
 <div id="big"></div>
 
-<script src="../shared/sfx.js"></script>
+<script src="../shared/sfx.js?v=3"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
-<script src="../shared/config.js"></script>
-<script src="../shared/link.js"></script>
-<script src="../shared/room.js"></script>
+<script src="../shared/config.js?v=3"></script>
+<script src="../shared/link.js?v=3"></script>
+<script src="../shared/room.js?v=3"></script>
+<script src="../shared/qr.js?v=3"></script>
+<script src="../shared/invite.js?v=3"></script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 const $=id=>document.getElementById(id);
@@ -286,7 +288,7 @@ $('solo').addEventListener('click',()=>{solo=true;audioOn();newMatch();S.human1=
 function leave(){if(!solo)room.leave();S=null;solo=false;lastSnap=null;$('wait').hidden=true;$('hud').style.display='none';$('acts').innerHTML='';$('lobby').hidden=false;history.replaceState(null,'',location.pathname);
   puck.position.set(0,.006,.25);mallets[0].position.set(0,0,.7);mallets[1].position.set(0,0,-.7)}
 $('wLeave').addEventListener('click',leave);$('quit').addEventListener('click',leave);
-$('share').addEventListener('click',()=>{const url=room.link();if(navigator.share)navigator.share({title:'Puck Rush',text:'Air hockey! Play me in Puck Rush. Code '+room.code,url}).catch(()=>{});else $('copy').click()});
+$('share').addEventListener('click',()=>GN.share());
 $('copy').addEventListener('click',()=>navigator.clipboard.writeText(room.link()).then(()=>{$('copy').textContent='Copied!';setTimeout(()=>$('copy').textContent='Copy link',1500)},()=>{}));
 const q=new URLSearchParams(location.search).get('g');
 if(q&&/^[A-Za-z0-9]{4}$/.test(q)){$('code').value=q.toUpperCase();$('lobbyNote').textContent='You’ve been invited! Type your name and tap Join.'}

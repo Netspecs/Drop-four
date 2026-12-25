@@ -21,17 +21,26 @@ Multiplayer games that run in any phone browser. iPhone and Android play togethe
 | Desk Derby (3D real-time racing, 2–4 players, computer drivers) | `derby/` |
 
 ## How it works
-Start a game, tap **Share link**, and your friend opens it and taps **Join**. Phones connect directly over WebRTC using PeerJS. Every game also has **Pass and play** on one phone.
+Start a game and invite people: in the same room they scan the code on your screen, anywhere else you tap **Invite someone** and text the link. They tap **Join**. Two-player games start as soon as the friend is in; bigger games start by themselves when the number of players you picked are in, or when you tap **Start**.
+
+You can leave the browser to send the link. Your game is kept on your phone and comes back on the same code, even after a reload. One code lasts the whole evening: when the host picks another game, everyone goes along. Someone who opens the link after the start waits for the next game.
+
+Phones connect directly over WebRTC using PeerJS. Most games also have pass and play or a computer opponent.
 
 ## Connection modules
+- `shared/link.js` — finds the host by its code, reconnects, checks the line, keeps the host's saved game, and sends guests along to the next game. Used by both modules below.
+- `shared/invite.js` — the Join card, the invite box with the scan code, starting by itself, and the "hang on" screen. Needs nothing from a game's page beyond the usual `#nick`, `#code`, `#create`, `#join` (and `#wait .codeline` for games with a waiting room).
+- `shared/qr.js` — QR Code Generator by Kazuhiko Arase, MIT licence.
 - `shared/net.js` — two players sharing one move list (Drop Four, Dots and Boxes, Hangman).
 - `shared/room.js` — 2–6 players; the host's phone runs the game and sends each player only what they may see (Color Clash, Fleet Strike, Sunny Putt). Supports computer players.
 - `shared/config.js` — backup relay (TURN) servers.
 - `shared/sfx.js` — sound effects made in the browser, with one mute setting for every game.
 
+When a file in `shared/` changes, raise the `?v=` number on its script tags in every game, so a phone can't mix an old saved copy with a new page.
+
 ## Adding a game
 1. Make a folder with an `index.html`.
-2. Load PeerJS and `../shared/net.js`, then create `GameNet({ prefix: 'yourgame-netspecs-', maxMoves, onChange, onReset })`.
+2. Load PeerJS, then `config.js`, `link.js`, `net.js` (or `room.js`), `qr.js` and `invite.js` from `../shared/`, and create `GameNet({ maxMoves, onChange, onReset })`. With `GameRoom`, also pass `save` and `load` so the host can reload mid-game.
 3. Keep the game as `{ g: round, moves: [...] }` and rebuild the board from the move list. The host is player 1.
 4. Add a card for it on the landing page (`index.html`).
 

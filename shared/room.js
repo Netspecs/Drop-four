@@ -4,7 +4,9 @@
    Sits on shared/link.js, which finds the other phones and keeps the line alive.
 
    Host side:   GameRoom({ prefix, maxPlayers, onChange, onAction(pid, a), onPlayers(), viewFor(pid), onEmit(d),
-                           canJoin(), save() -> plain JSON, load(saved) })
+                           canJoin(), playing(), save() -> plain JSON, load(saved) })
+                canJoin says whether a new friend may sit down now. A game that takes people in mid-game
+                sets anytime: true (the host can start alone, others drop in) and gives playing(), so someone who leaves keeps their place in the turn order.
                 room.emit(d) sends a one-off message to every phone (and to the host's own onEmit)
    Everyone:    room.host(name) / room.join(code, name) / room.act(action) / room.leave()
                 room.host(name, { local: true }) plays on this phone only (practice, vs computer)
@@ -14,11 +16,11 @@
    save/load let the host's page pick the game up again after a reload.            */
 window.GameRoom = function (opts) {
   const MAX = opts.maxPlayers || 6;
-  const r = { me: GN.id, isHost: false, active: false, code: '', name: '', status: '', players: [], waiting: [], view: null, local: false, isRoom: true, max: MAX, min: 2 };
+  const r = { me: GN.id, isHost: false, active: false, code: '', name: '', status: '', players: [], waiting: [], view: null, meta: null, local: false, isRoom: true, anytime: !!opts.anytime, max: MAX, min: 2 };
   const table = new Map();     // host only: id -> { id, name, conn, connected, bot }
   const waiters = new Map();   // host only: id -> { id, name, conn }
   let botN = 0;
-  const fire = () => { if (opts.onChange) opts.onChange(); };
+  const fire = () => { if (opts.onChange) opts.onChange(); if (GN.paint) GN.paint(r); };
   const clean = (s, n) => typeof s === 'string' ? s.replace(/[\u0000-\u001f]/g, '').slice(0, n) : '';
   const L = GameLink({
     status: s => { r.status = s; r.code = L.code; if (!L.active) r.active = false; fire(); },
@@ -39,13 +41,13 @@ window.GameRoom = function (opts) {
   r.here = () => r.players.filter(p => p.connected || p.bot).length;
 
   /* ---------- host ---------- */
-  function listPlayers() { r.players = [...table.values()].map(p => ({ id: p.id, name: p.name, connected: p.connected, bot: !!p.bot, host: p.id === GN.id })); }
+  function listPlayers() { r.players = [...table.values()].map(p => ({ id: p.id, name: p.name, connected: p.connected, bot: !!p.bot, left: !!p.left, host: p.id === GN.id })); }
   function listWaiting() { r.waiting = [...waiters.values()].map(w => w.name); fire(); }
   function changed() { listPlayers(); if (opts.onPlayers) opts.onPlayers(); r.broadcast(); }
   r.broadcast = () => {
     if (!r.isHost) return;
     listPlayers();
-    for (const p of table.values()) if (!p.bot && p.conn) L.send(p.conn, { t: 'view', v: opts.viewFor(p.id), players: r.players, you: p.id });
+    for (const p of table.values()) if (!p.bot && p.conn) L.send(p.conn, { t: 'view', v: opts.viewFor(p.id), players: r.players, you: p.id, meta: r.meta });
     if (!r.local) L.remember();
     r.view = opts.viewFor(GN.id); fire();
   };
@@ -69,7 +71,7 @@ window.GameRoom = function (opts) {
     changed();
   };
   r.host = (name, o) => {
-    const saved = GN.resume; GN.resume = null;
+    const saved = GN.resume || (o && o.local ? null : (GN.reuse ? GN.reuse() : null)); GN.resume = null;
     r.name = clean(name, 16) || 'Player'; r.isHost = true; r.active = true; r.local = !!(o && o.local); r.waiting = []; waiters.clear(); r.resumed = false;
     table.clear(); table.set(GN.id, { id: GN.id, name: r.name, conn: null, connected: true });
     if (r.local) { r.code = ''; r.status = ''; r.broadcast(); return; }
@@ -93,7 +95,7 @@ window.GameRoom = function (opts) {
       const id = clean(d.id, 20), name = clean(d.name, 16) || 'Player';
       if (!id || id === GN.id) return;
       const known = table.get(id);
-      if (known) { const old = known.conn; known.conn = c; known.connected = true; known.name = name; if (old && old !== c) { L.send(old, { t: 'moved' }); setTimeout(() => L.drop(old), 300); } }
+      if (known) { const old = known.conn; known.conn = c; known.connected = true; known.left = false; known.name = name; if (old && old !== c) { L.send(old, { t: 'moved' }); setTimeout(() => L.drop(old), 300); } }
       else {
         const started = opts.canJoin && !opts.canJoin();
         if (started || table.size >= MAX) {
@@ -108,8 +110,8 @@ window.GameRoom = function (opts) {
     if (d.t === 'leave') {
       for (const [id, w] of waiters) if (w.conn === c) { waiters.delete(id); listWaiting(); }
       for (const p of table.values()) if (p.conn === c) {
-        p.conn = null; p.connected = false;
-        if (!opts.canJoin || opts.canJoin() || MAX === 2) table.delete(p.id);      // mid-game in a bigger group they keep their seat, shown as away
+        p.conn = null; p.connected = false; p.left = true;
+        if (opts.playing ? !opts.playing() : !opts.canJoin || opts.canJoin() || MAX === 2) table.delete(p.id);      // mid-game in a bigger group they keep their seat, shown as away
         if (MAX === 2) admit();
         changed();
       }
@@ -125,9 +127,9 @@ window.GameRoom = function (opts) {
   };
   function onGuestData(c, d) {
     if (d.t === 'emit') { if (opts.onEmit) opts.onEmit(d.d); return; }
-    if (d.t === 'view') { r.view = d.v; r.players = Array.isArray(d.players) ? d.players : []; r.status = ''; fire(); }
+    if (d.t === 'view') { r.view = d.v; r.players = Array.isArray(d.players) ? d.players : []; r.meta = d.meta && typeof d.meta === 'object' ? { want: d.meta.want | 0, count: Number.isInteger(d.meta.count) ? d.meta.count : -1 } : null; r.status = ''; fire(); }
     else if (d.t === 'wait') { r.status = clean(d.why, 160); fire(); }
-    else if (d.t === 'hostleft') { r.view = null; r.players = []; r.status = 'The host stepped out. If they pick another game, you’ll go along with them.'; fire(); }
+    else if (d.t === 'hostleft') { r.view = null; r.players = []; r.status = 'The host is picking the next game. Stay on this screen and you’ll go along by yourself.'; fire(); }
     else if (d.t === 'moved') { L.leave(); r.active = false; r.status = 'You’re playing in another tab on this phone.'; fire(); }
     else if (d.t === 'reject') { L.leave(); r.active = false; r.status = clean(d.why, 80) || 'Couldn’t join that game.'; fire(); }
   }
@@ -142,6 +144,6 @@ window.GameRoom = function (opts) {
     }
     opts.onAction(GN.id, a);
   };
-  r.leave = () => { if (!r.local) L.leave(); r.active = false; r.local = false; r.view = null; r.players = []; r.waiting = []; r.status = ''; table.clear(); waiters.clear(); };
+  r.leave = () => { if (!r.local) L.leave(); r.active = false; r.local = false; r.view = null; r.players = []; r.waiting = []; r.status = ''; r.meta = null; table.clear(); waiters.clear(); if (GN.paint) GN.paint(r); };
   return r;
 };

@@ -46,7 +46,7 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px so
 .or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
 .note{font-size:14px;color:var(--muted);margin:4px 0 0}
 /* waiting room */
-#wait{position:fixed;inset:0;display:none;place-items:center;padding:20px;background:rgba(5,20,15,.55);z-index:4}
+#wait{overflow:auto;position:fixed;inset:0;display:none;place-items:center;padding:20px;background:rgba(5,20,15,.55);z-index:4}
 .plist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .plist li{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-height:46px}
 .plist .av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;flex:none}
@@ -129,11 +129,13 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px so
   <button class="btn ghost full" id="mLeave">Leave table</button>
   <button class="btn ghost full" id="mClose">Close</button></div></div>
 
-<script src="../shared/sfx.js"></script>
+<script src="../shared/sfx.js?v=3"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
-<script src="../shared/config.js"></script>
-<script src="../shared/link.js"></script>
-<script src="../shared/room.js"></script>
+<script src="../shared/config.js?v=3"></script>
+<script src="../shared/link.js?v=3"></script>
+<script src="../shared/room.js?v=3"></script>
+<script src="../shared/qr.js?v=3"></script>
+<script src="../shared/invite.js?v=3"></script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 const $=id=>document.getElementById(id);
@@ -443,7 +445,7 @@ for(const b of document.querySelectorAll('.swatches button'))b.addEventListener(
 $('pickCancel').addEventListener('click',()=>{$('picker').style.display='none';pending=null});
 function leave(){room.leave();G=null;lastN=0;clearTimeout(botT);clearTimeout(catchT);$('wait').style.display='none';$('hud').style.display='none';$('menu').style.display='none';$('lobby').style.display='grid';$('seats').innerHTML='';
   while(seatG.children.length)seatG.remove(seatG.children[0]);while(pileG.children.length)pileG.remove(pileG.children[0]);history.replaceState(null,'',location.pathname)}
-const share=()=>{const url=room.link();if(navigator.share)navigator.share({title:'Color Clash',text:'Join my Color Clash table! Code '+room.code,url}).catch(()=>{});else navigator.clipboard.writeText(url).catch(()=>{})};
+const share=()=>GN.share();
 $('share').addEventListener('click',share);$('mShare').addEventListener('click',share);
 $('copy').addEventListener('click',()=>navigator.clipboard.writeText(room.link()).then(()=>{$('copy').textContent='Copied!';setTimeout(()=>$('copy').textContent='Copy link',1500)},()=>{}));
 $('menuBtn').addEventListener('click',()=>{$('menuCode').textContent=solo?'Solo game':'Table code '+room.code;$('mShare').hidden=solo;$('menu').style.display='grid'});

@@ -106,11 +106,13 @@ svg#board{display:block;width:100%;height:auto;touch-action:manipulation;-webkit
   </section>
 </div>
 
-<script src="../shared/sfx.js"></script>
+<script src="../shared/sfx.js?v=3"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
-<script src="../shared/config.js"></script>
-<script src="../shared/link.js"></script>
-<script src="../shared/room.js"></script>
+<script src="../shared/config.js?v=3"></script>
+<script src="../shared/link.js?v=3"></script>
+<script src="../shared/room.js?v=3"></script>
+<script src="../shared/qr.js?v=3"></script>
+<script src="../shared/invite.js?v=3"></script>
 <script>
 {
 const $=id=>document.getElementById(id),SVG=$('board');
@@ -266,7 +268,7 @@ $('join').addEventListener('click',()=>{const c=$('code').value.trim().toUpperCa
 $('code').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click()});
 $('solo').addEventListener('click',()=>{solo=true;room=local;local.active=true;local.name=nick();local.players=[{id:'me',name:local.name,connected:true}];newMatch();lastSeed=null;soloTimer=null;room.act({k:'start'})});
 function leave(){room.leave();G=null;clearInterval(soloTimer);soloTimer=null;$('game').style.display='none';$('wait').hidden=true;$('lobby').hidden=false;history.replaceState(null,'',location.pathname)}
-$('share').addEventListener('click',()=>{const url=online.link();if(navigator.share)navigator.share({title:'Pipe Panic',text:'Race me in Pipe Panic! Code '+online.code,url}).catch(()=>{});else $('copy').click()});
+$('share').addEventListener('click',()=>GN.share());
 $('copy').addEventListener('click',()=>navigator.clipboard.writeText(online.link()).then(()=>{$('copy').textContent='Copied!';setTimeout(()=>$('copy').textContent='Copy link',1500)},()=>{}));
 const q=new URLSearchParams(location.search).get('g');
 if(q&&/^[A-Za-z0-9]{4}$/.test(q)){$('code').value=q.toUpperCase();$('lobbyNote').textContent='You’ve been invited! Type your name and tap Join.'}
