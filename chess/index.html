@@ -60,7 +60,7 @@ input::placeholder{color:#85887a}
 #acts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;pointer-events:auto;padding-left:48px}
 #acts .btn{background:var(--panel);min-height:46px;padding:0 14px}
 #acts .btn:not(.ghost){background:var(--brass)}
-#menu{position:absolute;right:8px;bottom:calc(env(safe-area-inset-bottom) + 66px);display:grid;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px;pointer-events:auto;min-width:210px}
+#menu{position:absolute;right:8px;bottom:calc(env(safe-area-inset-bottom) + 92px);display:grid;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px;pointer-events:auto;min-width:210px}
 #ask{position:absolute;left:50%;top:30%;transform:translateX(-50%);width:min(330px,92vw);background:var(--panel);border:1px solid var(--brass);border-radius:18px;padding:16px;text-align:center;pointer-events:auto}
 #ask p{margin:0 0 12px;font-weight:800;font-size:18px}
 #ask .row{justify-content:center}
@@ -254,7 +254,7 @@ function drawStatus(){if(!mode)return;const g=game(),me=mySeat(),n=names(),e=$('
 function drawLog(g){const L=$('log');L.innerHTML='';const b=document.createElement('bdi');const s=g.sans,from=Math.max(0,s.length-8)&~1;for(let i=from;i<s.length;i++){if(i%2===0)b.append((i?'  ':'')+(i/2+1)+'. ');else b.append(' ');if(i===s.length-1){const x=document.createElement('b');x.textContent=s[i];b.append(x)}else b.append(s[i])}L.append(b)}
 function drawActs(g){const A=$('acts');A.innerHTML='';
   if(g.over&&(mode!=='online'||net.connected()))A.append(btn('Play again',again));
-  A.append(btn('My side',()=>{fly(homeYaw(),1.08)},'ghost'),btn('Other side',()=>{fly(homeYaw()+Math.PI,1.08)},'ghost'),btn('Menu',openMenu,'ghost'))}
+  A.append(btn('My side',()=>{fly(homeYaw(),1.08)},'ghost'),...(g.over?[]:[btn('Other side',()=>{fly(homeYaw()+Math.PI,1.08)},'ghost')]),btn('Menu',openMenu,'ghost'))}
 function again(){SFX.play('click');push({g:st().g+1,moves:[]})}
 function openMenu(){const m=$('menu');if(!m.hidden){m.hidden=true;return}m.innerHTML='';const g=game(),my=!g.over&&g.offer<0&&(mode==='online'?net.connected()&&g.turn===mySeat():mode==='solo'?g.turn===0:true),off=()=>{m.hidden=true};
   m.append(btn('Look from above',()=>{off();fly(yaw,TMAX)},'ghost'));

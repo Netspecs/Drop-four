@@ -19,9 +19,12 @@ Multiplayer games that run in any phone browser. iPhone and Android play togethe
 | Backyard Toss (3D bean bag toss, 1–4 players) | `toss/` |
 | Letter Towers (3D stacking word game, 2–4 players, word list from the public-domain ENABLE list) | `words/` |
 | Desk Derby (3D real-time racing, 2–4 players, computer drivers) | `derby/` |
+| Haunted House (3D, 360-degree view, co-op, 1–6 players, turn by swiping or with the phone) | `haunted/` |
+| Five Dice (score-sheet dice, 2–8 players, pass one phone or vs computer) | `dice/` |
+| 3D Chess (2 players, turn and tilt the board, pass and play or vs computer) | `chess/` |
 
 ## How it works
-Start a game and invite people: in the same room they scan the code on your screen, anywhere else you tap **Invite someone** and text the link. They tap **Join**. Tap **Start now** whenever you like: you warm up (or make the first move) and friends drop in as they arrive. The first friend starts a fresh game with you; later ones are dealt in, except in Desk Derby, where they join the next race.
+Start a game and invite people: in the same room they scan the code on your screen, anywhere else you tap **Invite someone** and text the link. They tap **Join**. Tap **Start now** whenever you like: you warm up (or make the first move) and friends drop in as they arrive. The first friend starts a fresh game with you; later ones are dealt in, except in Desk Derby, where they join the next race. In Haunted House everyone is on one team, so friends just walk in; in Five Dice they can join until the leader is halfway down the sheet.
 
 You can leave the browser to send the link. Your game is kept on your phone and comes back on the same code, even after a reload. One code lasts the whole evening: when the host picks another game, everyone goes along. If a game is full, the next person waits for a seat or the next game.
 
@@ -31,8 +34,8 @@ Phones connect directly over WebRTC using PeerJS. Most games also have pass and 
 - `shared/link.js` — finds the host by its code, reconnects, checks the line, keeps the host's saved game, and sends guests along to the next game. Used by both modules below.
 - `shared/invite.js` — the Join card, the invite box with the scan code, starting by itself, and the "hang on" screen. Needs nothing from a game's page beyond the usual `#nick`, `#code`, `#create`, `#join` (and `#wait .codeline` for games with a waiting room).
 - `shared/qr.js` — QR Code Generator by Kazuhiko Arase, MIT licence.
-- `shared/net.js` — two players sharing one move list (Drop Four, Dots and Boxes, Hangman).
-- `shared/room.js` — 2–6 players; the host's phone runs the game and sends each player only what they may see (Color Clash, Fleet Strike, Sunny Putt). Supports computer players.
+- `shared/net.js` — two players sharing one move list (Drop Four, Dots and Boxes, Hangman, Mancala, 3D Chess).
+- `shared/room.js` — 2–8 players; the host's phone runs the game and sends each player only what they may see (Color Clash, Fleet Strike, Sunny Putt, Haunted House, Five Dice). Supports computer players.
 - `shared/config.js` — backup relay (TURN) servers.
 - `shared/sfx.js` — sound effects made in the browser, with one mute setting for every game.
 

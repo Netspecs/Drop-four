@@ -110,7 +110,7 @@ input::placeholder{color:#8f82a6}
 </div>
 <div id="hud">
   <div class="arrow" id="aL"></div><div class="arrow" id="aR"></div>
-  <div id="top"><div id="life"><span id="hour"></span><span id="cands" role="img"></span></div><button class="rb" id="mBtn" aria-label="Menu">Menu</button></div>
+  <div id="top"><div id="life"><span id="hour"></span><span id="cands" role="img"></span></div><span style="display:flex;gap:8px"><button class="rb" id="inv" style="background:var(--gold);color:#33210a" hidden>Invite</button><button class="rb" id="mBtn">Menu</button></span></div>
   <div id="team"></div>
   <div id="menu" hidden></div>
   <div id="say" aria-live="polite" hidden></div>
@@ -260,6 +260,8 @@ let fq=[],fb=false;function flash(t,sub){if(fq.length>2)fq.shift();fq.push([t,su
 function nextF(){const x=fq.shift();if(!x){fb=false;return}fb=true;const f=$('flash');f.textContent=x[0];if(x[1]){const s=document.createElement('small');s.textContent=x[1];f.append(s)}f.classList.add('show');setTimeout(()=>{f.classList.remove('show');setTimeout(nextF,260)},1500)}
 
 /* =================== LOOP =================== */
+/* alone with the invite box open: the ghosts wait */
+const inviting=v=>{const o=$('gn-sheet');return!!o&&!o.hidden&&v.players.filter(p=>p.connected).length<2};
 const clock=new THREE.Clock();let dawn=0,nearT=0,slow=0,frames=0;
 const radar=$('radar').getContext('2d');
 function drawRadar(v){const x=radar,c=130,r=122;x.clearRect(0,0,260,260);x.fillStyle='rgba(20,12,34,.78)';x.beginPath();x.arc(c,c,r,0,7);x.fill();x.strokeStyle='rgba(255,235,200,.35)';x.lineWidth=3;x.stroke();
@@ -279,7 +281,7 @@ function loop(){
   else if(!v||v.phase==='lobby'){yaw=wrap(yaw+dt*.09)}
   camera.rotation.set(pitch,-yaw,0);
   // the night
-  if(room.isHost&&G&&G.phase==='play'&&G.night){hostTick(dt);const S=G.night,ids=new Set();for(const g of S.ghosts){ids.add(g.id);const o=shownG.get(g.id)||put(g.id,g.k,g.a,g.d,g.h,g.age);o.a=o.ta=g.a;o.d=o.td=g.d;o.h=o.th=g.h;o.hp=o.thp=g.hp/g.max;o.lit=g.lit;o.age=g.age}
+  if(room.isHost&&G&&G.phase==='play'&&G.night){if(!inviting(v))hostTick(dt);const S=G.night,ids=new Set();for(const g of S.ghosts){ids.add(g.id);const o=shownG.get(g.id)||put(g.id,g.k,g.a,g.d,g.h,g.age);o.a=o.ta=g.a;o.d=o.td=g.d;o.h=o.th=g.h;o.hp=o.thp=g.hp/g.max;o.lit=g.lit;o.age=g.age}
     for(const id of [...shownG.keys()])if(!ids.has(id))gone(id);setBeams(Object.entries(aims).map(([id,a])=>[id,a.y,a.p]))}
   else if(playing){const now=performance.now();if(now-lastAim>80&&(Math.abs(wrap(yaw-sentY))+Math.abs(pitch-sentP)>.004||now-lastAim>900)){lastAim=now;sentY=yaw;sentP=pitch;room.act({k:'aim',y:+yaw.toFixed(3),p:+pitch.toFixed(3)})}}
   if(!playing){if(shownG.size)for(const id of [...shownG.keys()])gone(id);if(beams.size)for(const id of [...beams.keys()])dropBeam(id)}
@@ -313,7 +315,7 @@ function ui(){
   shown=v;
   $('hour').textContent=v.phase==='over'?(v.won?'Sunrise':HOURS[Math.max(0,v.hour)]):v.hour<0?'11:59 PM':HOURS[v.hour];
   const c=$('cands');c.innerHTML='';for(let i=0;i<v.max;i++){const e=document.createElement('i');if(i>=v.candles)e.className='out';c.append(e)}c.setAttribute('aria-label',v.candles+' of '+v.max+' candles lit');
-  house.clock(v.won?6:Math.max(0,v.hour),v.hour<0?-.02:0);teamKey='';team();
+  house.clock(v.won?6:Math.max(0,v.hour),v.hour<0?-.02:0);teamKey='';team();$('inv').hidden=solo||!room.isHost||v.players.some(p=>p.id!==v.me&&p.connected);
   Snd.ambience(v.phase==='play');
   if(v.phase==='over')showOver(v);else $('over').hidden=true}
 function team(){const v=room.view;if(!v||v.phase==='lobby')return;const k=v.players.map(p=>p.id+p.connected+(got[p.id]||p.got||0)).join();if(k===teamKey)return;teamKey=k;const T=$('team');T.innerHTML='';
@@ -329,6 +331,7 @@ function showOver(v){
   else $('oS').textContent+=' Waiting for the host to start another night.';
   B.append(btn('Leave',leave,'ghost'));$('over').hidden=false;$('menu').hidden=true;
   if(overSeen!==key){overSeen=key;fq=[];if(v.won){Snd.play('rooster');SFX.play('win');setTimeout(()=>SFX.play('cheer'),700)}else SFX.play('lose')}}
+$('inv').addEventListener('click',()=>GN.invite());
 $('mBtn').addEventListener('click',()=>{const m=$('menu');if(!m.hidden){m.hidden=true;return}m.innerHTML='';if(!solo)m.append(btn('Invite',()=>{m.hidden=true;GN.invite()}));m.append(btn('Leave',leave,'ghost'));for(const b of m.children)b.style.background=b.className.includes('ghost')?'rgba(31,20,48,.95)':'';m.hidden=false});
 function showWait(v){
   $('lobby').hidden=true;$('hud').style.display='none';$('wait').hidden=false;$('wCode').textContent=room.code;
