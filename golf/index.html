@@ -120,11 +120,13 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1.5px 
 <div id="flash"></div>
 <div id="sheet"><div class="panel stack"><b style="font-size:20px">Scorecard</b><div class="card" id="card"></div><button class="btn ghost full" id="sheetClose">Close</button></div></div>
 
-<script src="../shared/sfx.js"></script>
+<script src="../shared/sfx.js?v=3"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
-<script src="../shared/config.js"></script>
-<script src="../shared/link.js"></script>
-<script src="../shared/room.js"></script>
+<script src="../shared/config.js?v=3"></script>
+<script src="../shared/link.js?v=3"></script>
+<script src="../shared/room.js?v=3"></script>
+<script src="../shared/qr.js?v=3"></script>
+<script src="../shared/invite.js?v=3"></script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import { HOLES, simulate, heightAt, segments, botShot, inPoly, R, CUP_R, WALL_T, MAX_STROKES } from './sim.js';
@@ -424,7 +426,7 @@ $('join').addEventListener('click',()=>{const c=$('code').value.trim().toUpperCa
   if(needLib())return;solo=practice=false;G=null;reset();room.join(c,nick());showWait(null)});
 $('code').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click()});
 function leave(){room.leave();G=null;clearTimeout(botT);reset();$('wait').hidden=true;$('hud').style.display='none';$('sheet').style.display='none';$('lobby').hidden=false;history.replaceState(null,'',location.pathname)}
-function share(){const url=room.link();if(navigator.share)navigator.share({title:'Sunny Putt',text:'Play mini golf with me on Sunny Putt! Code '+room.code,url}).catch(()=>{});else navigator.clipboard.writeText(url).catch(()=>{})}
+function share(){GN.share()}
 $('share').addEventListener('click',share);
 $('copy').addEventListener('click',()=>navigator.clipboard.writeText(room.link()).then(()=>{$('copy').textContent='Copied!';setTimeout(()=>$('copy').textContent='Copy link',1500)},()=>{}));
 const q=new URLSearchParams(location.search).get('g');

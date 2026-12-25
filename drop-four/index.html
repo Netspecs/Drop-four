@@ -74,7 +74,7 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1.5px 
 .pl{display:flex;align-items:center;gap:10px;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:8px 12px;transition:border-color .2s,transform .2s}
 .pl.on{border-color:currentColor;transform:translateY(-2px)}
 .pl.redp{color:var(--red)}.pl.yelp{color:var(--yel2)}
-.pl .d{width:26px;height:26px;border-radius:50%;flex:none}
+.pl .d{position:relative;inset:auto;width:26px;height:26px;border-radius:50%;flex:none}
 .pl .n{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pl .s{color:var(--muted);font-size:13px;line-height:1.1}
 .pl.yelp{flex-direction:row-reverse;text-align:right}
@@ -121,11 +121,13 @@ input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1.5px 
   </section>
 </div>
 
-<script src="../shared/sfx.js"></script>
+<script src="../shared/sfx.js?v=3"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
-<script src="../shared/config.js"></script>
-<script src="../shared/link.js"></script>
-<script src="../shared/net.js"></script>
+<script src="../shared/config.js?v=3"></script>
+<script src="../shared/link.js?v=3"></script>
+<script src="../shared/net.js?v=3"></script>
+<script src="../shared/qr.js?v=3"></script>
+<script src="../shared/invite.js?v=3"></script>
 <script>
 {
 const COLS=7,ROWS=6,$=id=>document.getElementById(id);

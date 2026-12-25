@@ -7,10 +7,10 @@
 window.GameNet = function (opts) {
   const MAX = opts.maxMoves || 200;
   const n = { state: { g: 0, moves: [] }, isHost: false, code: '', active: false, status: '',
-              myName: '', oppName: '', waiting: [], isRoom: false, max: 2, min: 2 };
+              myName: '', oppName: '', lastName: '', waiting: [], isRoom: false, max: 2, min: 2 };
   let seat = null, seatId = '';          // host: the friend who has the second seat
   const waiters = new Map();             // host: conn -> { id, name }
-  const fire = () => { if (opts.onChange) opts.onChange(); };
+  const fire = () => { if (opts.onChange) opts.onChange(); if (GN.paint) GN.paint(n); };
   const cut = (s, k) => typeof s === 'string' ? s.replace(/[\u0000-\u001f]/g, '').slice(0, k) : '';
   const L = GameLink({
     status: s => { n.status = s; n.code = L.code; n.active = L.active; fire(); },
@@ -21,7 +21,7 @@ window.GameNet = function (opts) {
       else { seated = false; n.oppName = ''; }
       fire();
     },
-    save: () => ({ state: n.state, seatId }),
+    save: () => ({ state: n.state, seatId, lastName: n.lastName }),
     crew: () => [n.oppName, ...names()].filter(Boolean)
   });
   let seated = false;                    // guest: the host has given me the seat
@@ -37,7 +37,7 @@ window.GameNet = function (opts) {
 
   function sit(c, who) {                 // host: this phone gets the second seat
     waiters.delete(c); if (seat && seat !== c) L.drop(seat);
-    seat = c; seatId = who.id; n.oppName = who.name; n.waiting = names(); n.status = '';
+    seat = c; seatId = who.id; n.oppName = n.lastName = who.name; n.waiting = names(); n.status = '';
     L.send(c, { t: 'seat', name: n.myName }); L.send(c, mine()); L.remember(); fire();
   }
   function admit() { if (!seat) for (const [c, who] of waiters) if (c.open && who.id !== seatId) { setTimeout(() => { if (!seat && c.open && waiters.has(c)) sit(c, who); }, 8000); return; } }
@@ -50,12 +50,12 @@ window.GameNet = function (opts) {
         waiters.set(c, who); n.waiting = names();
         L.send(c, { t: 'wait', why: n.myName + ' and ' + n.oppName + ' are playing. You’ll go in when the seat is free or when they pick the next game.' }); fire(); return;
       }
-      if (d.t === 'leave') { if (c === seat) { seat = null; seatId = ''; n.oppName = ''; for (const [w, who] of waiters) if (w.open) { sit(w, who); break; } } waiters.delete(c); n.waiting = names(); L.drop(c); fire(); return; }
+      if (d.t === 'leave') { if (c === seat) { seat = null; seatId = ''; n.oppName = n.lastName = ''; for (const [w, who] of waiters) if (w.open) { sit(w, who); break; } } waiters.delete(c); n.waiting = names(); L.drop(c); fire(); return; }
       if (c !== seat) return;
     } else {
       if (d.t === 'seat') { seated = true; n.oppName = cut(d.name, 16) || 'Friend'; n.status = ''; L.send(c, mine()); fire(); return; }
       if (d.t === 'wait') { seated = false; n.status = cut(d.why, 160); fire(); return; }
-      if (d.t === 'hostleft') { seated = false; n.oppName = ''; n.status = 'The host stepped out. If they pick another game, you’ll go along with them.'; fire(); return; }
+      if (d.t === 'hostleft') { seated = false; n.oppName = ''; n.status = 'The host is picking the next game. Stay on this screen and you’ll go along by yourself.'; fire(); return; }
     }
     if (d.t !== 'state') return;
     const g = Number.isInteger(d.g) && d.g >= 0 ? d.g : -1;
@@ -72,18 +72,18 @@ window.GameNet = function (opts) {
   }
 
   n.host = name => {
-    const saved = GN.resume; GN.resume = null;
-    n.myName = name || ''; n.isHost = true; n.active = true; n.oppName = ''; seat = null; seatId = ''; waiters.clear(); n.waiting = [];
+    const saved = GN.resume || (GN.reuse ? GN.reuse() : null); GN.resume = null;
+    n.myName = name || ''; n.isHost = true; n.active = true; n.oppName = n.lastName = ''; seat = null; seatId = ''; waiters.clear(); n.waiting = [];
     n.state = { g: 0, moves: [] }; n.resumed = false;
     const s = saved && saved.save && saved.save.state;
-    if (s && Number.isInteger(s.g) && Array.isArray(s.moves)) { n.state = { g: s.g, moves: s.moves.slice(0, MAX).filter(Number.isInteger) }; seatId = cut(saved.save.seatId, 20); n.resumed = true; }
+    if (s && Number.isInteger(s.g) && Array.isArray(s.moves)) { n.state = { g: s.g, moves: s.moves.slice(0, MAX).filter(Number.isInteger) }; seatId = cut(saved.save.seatId, 20); n.lastName = seatId ? cut(saved.save.lastName, 16) : ''; n.resumed = true; }
     L.host(saved); n.code = L.code; fire();
   };
   n.join = (code, name) => {
     n.myName = name || ''; n.isHost = false; n.active = true; n.code = code; n.oppName = ''; seated = false;
     n.state = { g: 0, moves: [] }; L.join(code);
   };
-  n.leave = () => { L.leave(); n.active = false; seat = null; seatId = ''; seated = false; n.oppName = ''; n.status = ''; waiters.clear(); n.waiting = []; };
+  n.leave = () => { L.leave(); n.active = false; seat = null; seatId = ''; seated = false; n.oppName = ''; n.status = ''; waiters.clear(); n.waiting = []; if (GN.paint) GN.paint(n); };
   return n;
 };
 
@@ -92,9 +92,5 @@ window.GameUI = {
   inviteCode: () => GN.inviteCode(),
   getName() { try { return localStorage.getItem('gn-name') || localStorage.getItem('d4name') || ''; } catch (e) { return ''; } },
   saveName(v) { try { localStorage.setItem('gn-name', v); } catch (e) {} },
-  share(net, title) {
-    const url = net.link();
-    if (navigator.share) return navigator.share({ title, text: 'Play ' + title + ' with me! Game code ' + net.code, url }).catch(() => {});
-    return navigator.clipboard.writeText(url);
-  }
+  share: () => GN.share()
 };

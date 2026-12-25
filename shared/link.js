@@ -32,8 +32,10 @@
   /* What this phone is hosting: { code, token, g: game folder, tab, t, crew: [names], save } */
   GN.party = () => { try { const p = JSON.parse(get('localStorage', 'gn-host') || 'null'); return p && okCode(p.code) && okSlug(p.g) && Date.now() - p.t < HOURS ? p : null; } catch (e) { return null; } };
   GN.setParty = p => put('localStorage', 'gn-host', p ? JSON.stringify(p) : null);
+  /* The code belongs to the evening: a new game uses it again, so friends come along. */
+  GN.reuse = () => { const p = GN.party(); return p ? { code: p.code, token: p.token, crew: p.crew, save: null } : null; };
   GN.resume = null;            // set by boot() when this page load continues a saved game
-  GN.go = (g, code) => location.replace('../' + g + '/?g=' + code);
+  GN.go = (g, code) => { GN.leaving = true; location.replace('../' + g + '/?g=' + code); };
 
   const BASE_ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }].concat(window.GAMES_TURN || []);
   let icePromise = null;
@@ -52,9 +54,10 @@
   /* on: { up(conn), msg(conn, data), down(conn), status(text), save() -> anything JSON, crew() -> names } */
   window.GameLink = function (on) {
     const L = { isHost: false, active: false, code: '', conn: null };
-    let peer = null, token = '', opened = false, fresh = false, timer = null, wait = 0, dialT = null, hiddenAt = 0, moved = false;
+    let peer = null, token = '', opened = false, fresh = false, timer = null, wait = 0, dialT = null, hiddenAt = 0, moved = false, picking = false;
     const conns = new Set();   // host: every phone on the line
-    const say = s => on.status(s);
+    const PICK = 'The host is picking the next game. Stay on this screen and you’ll go along by yourself.';
+    const say = s => on.status(picking && s ? PICK : s);
     const send = (c, d) => { try { if (c && c.open) c.send(d); } catch (e) {} };
     L.send = send;
     L.up = () => !!(L.conn && L.conn.open);
@@ -73,8 +76,11 @@
         if (!d || typeof d !== 'object' || c.gone) return;
         if (d.t === '?') return send(c, { t: '.' });
         if (d.t === '.') return;
-        if (L.isHost && d.t === 'at') { if (okSlug(d.g) && d.g !== GN.slug) send(c, { t: 'goto', g: GN.slug }); return; }
+        if (L.isHost && d.t === 'at') { if (okSlug(d.g) && d.g !== GN.slug) { c.elsewhere = true; send(c, { t: 'goto', g: GN.slug }); } return; }
+        if (c.elsewhere || moved) return;              // still on another game's page: they're on their way here
         if (!L.isHost && d.t === 'goto') { if (okSlug(d.g) && d.g !== GN.slug) { put('sessionStorage', 'gn-in', L.code); moved = true; L.active = false; GN.go(d.g, L.code); } return; }
+        if (!L.isHost && (d.t === 'away' || d.t === 'back')) return dispatchEvent(new CustomEvent('gn-away', { detail: d.t === 'away' }));
+        if (!L.isHost && d.t === 'hostleft') picking = true;
         on.msg(c, d);
       });
       c.on('close', () => drop(c));
@@ -93,7 +99,7 @@
       p.on('connection', c => { if (!L.isHost || peer !== p) return; conns.add(c); wire(c); c.on('open', () => { c.seen = Date.now(); }); });
       p.on('error', e => {
         if (peer !== p || !L.active) return;
-        if (e.type === 'peer-unavailable') { say('Waiting for the host’s phone. You’ll go in by yourself, just stay on this screen.'); return redial(2000); }
+        if (e.type === 'peer-unavailable') { say('Waiting for the host’s phone. Stay on this screen and you’ll go in by yourself.'); return redial(2000); }
         if (e.type === 'unavailable-id') {
           if (fresh && !opened) { L.code = rand(4); remember(); return open(); }      // a brand-new code that someone else has
           say('Getting your game back…'); return soon(3000);
@@ -124,7 +130,7 @@
       redial(9000);                                              // no answer: the host's phone is asleep, so try again
       if (!c) return;
       wire(c);
-      c.on('open', () => { if (c.gone) return; clearTimeout(dialT); say(''); send(c, { t: 'at', g: GN.slug }); on.up(c); });
+      c.on('open', () => { if (c.gone) return; clearTimeout(dialT); picking = false; say(''); send(c, { t: 'at', g: GN.slug }); on.up(c); });
     }
 
     /* ---------- checking the line ---------- */
@@ -145,9 +151,10 @@
       wait = 0;
       // After a while in the background the matchmaking line can be dead without saying so: renew it. Players stay connected.
       if (away > 15000 && peer && !peer.destroyed && !peer.disconnected) { try { peer.disconnect(); } catch (e) {} }
+      if (L.isHost) for (const c of conns) send(c, { t: 'back' });
       if (L.isHost || !L.up()) soon(50);
     }
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { hiddenAt = Date.now(); remember(); } else wake(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { hiddenAt = Date.now(); remember(); if (L.active && L.isHost) for (const c of conns) send(c, { t: 'away' }); } else wake(); });
     addEventListener('pagehide', () => remember());
     addEventListener('pageshow', e => { if (e.persisted) wake(); });
     addEventListener('online', () => { if (L.active) { wait = 0; soon(200); } });
@@ -170,11 +177,11 @@
     }
     addEventListener('storage', e => { if (e.key === 'gn-host' && L.active && L.isHost) steppedAside(); });
 
-    function begin(isHost, code) { stop(); moved = false; L.isHost = isHost; L.active = true; L.code = code; opened = false; wait = 0; beat = setInterval(check, PING); }
+    function begin(isHost, code) { stop(); moved = picking = false; L.isHost = isHost; L.active = true; L.code = code; opened = false; wait = 0; beat = setInterval(check, PING); }
     L.host = saved => {
       begin(true, saved ? saved.code : rand(4)); fresh = !saved; token = saved ? saved.token : rand(16);
       GN.setParty({ code: L.code, token, g: GN.slug, tab: GN.tab, t: Date.now(), crew: saved && saved.crew || [], save: saved && saved.save || null });
-      say(saved ? 'Getting your game back…' : 'Setting up your game…'); L.remember(); open();
+      say(saved && saved.save ? 'Getting your game back…' : 'Setting up your game…'); L.remember(); open();
     };
     L.join = code => { begin(false, code); put('sessionStorage', 'gn-in', code); say('Connecting to the game…'); open(); };
     function stop() {
@@ -187,16 +194,21 @@
       if (!L.active) return;
       for (const c of lines()) send(c, { t: L.isHost ? 'hostleft' : 'leave' });
       const p = peer; peer = null; const mine = L.isHost && (GN.party() || {}).tab === GN.tab;
+      const crew = mine && on.crew ? on.crew() : [];
       stop(); setTimeout(() => { try { p && p.destroy(); } catch (e) {} }, 250);
-      put('sessionStorage', 'gn-in', null); if (mine) GN.setParty(null);
+      put('sessionStorage', 'gn-in', null); if (!mine) return;
+      GN.setParty({ code: L.code, token, g: GN.slug, tab: '', t: Date.now(), crew, save: null, between: true });
+      if (GN.left) GN.left();
     };
     return L;
   };
 
   /* A page load that continues something: the host's own game, or a game this phone was already in. */
   function boot() {
-    const code = GN.inviteCode(); if (!code || typeof Peer === 'undefined') return;
+    if (typeof Peer === 'undefined') return;
+    const code = GN.inviteCode();
     const p = GN.party(), press = id => { const b = document.getElementById(id); if (b) b.click(); };
+    if (!code) { if (p && new URLSearchParams(location.search).get('crew')) press('create'); return; }      // picked from the games page with friends along
     if (p && p.code === code) { if (p.g !== GN.slug) return GN.go(p.g, code); GN.resume = p; press('create'); GN.resume = null; return; }
     if (get('sessionStorage', 'gn-in') === code) press('join');
   }
