@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Clack &amp; Roll</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Titan+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a kid tipping a box of wooden track onto the kitchen table
+   IDEA: one glowing spot after another, clack, clack, clack, then let the marbles go
+   PICTURE: a painted wooden marble run on a table in the evening, fairy lights behind it
+   COLOUR and TYPE: deep teal evening, birch wood, toy-box red, blue, yellow and green; Titan One for signs, Nunito for text
+   LAYOUT: the toy fills the screen; run and bells on top, one big red Drop button at the bottom with Undo and Hint beside it */
+:root{--ink:#13324a;--muted:#4b6679;--paper:#fffaf0;--line:#d9cbb0;--red:#ef4136;--red2:#a92318;--gold:#ffc21a;--teal:#123a5a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--teal);color:var(--ink);font:700 16px/1.45 Nunito,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+button,input{font:inherit;color:inherit}
+canvas#toy{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.btn{min-height:48px;padding:0 18px;border-radius:15px;border:0;background:var(--red);color:#fff;font-weight:900;cursor:pointer;box-shadow:0 4px 0 var(--red2)}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--red2)}
+.btn.ghost{background:#efe4cd;color:var(--ink);box-shadow:0 4px 0 #cdbb98}
+.btn:focus-visible,input:focus-visible,.rb:focus-visible,#drop:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.overlay{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:linear-gradient(180deg,rgba(18,58,90,.25),rgba(18,58,90,.72));overflow:auto;z-index:5}
+.panel{width:min(430px,100%);background:var(--paper);border-radius:24px;padding:22px;box-shadow:0 8px 0 rgba(0,0,0,.18)}
+.back{display:inline-block;color:var(--muted);text-decoration:none;font-weight:800;margin-bottom:4px;padding:6px 0}
+h1{font:400 clamp(38px,11vw,52px)/1 "Titan One",Nunito,sans-serif;margin:0 0 10px;color:var(--red)}
+h1 span{color:#2b7de9}h1 i{font-style:normal;color:#e39a00}
+.sub{color:var(--muted);margin:0 0 16px}
+label,.lab{display:block;font-weight:900;margin:0 0 6px}
+input{width:100%;min-height:48px;padding:0 14px;border-radius:13px;border:2px solid var(--line);background:#fff;font-size:17px}
+input::placeholder{color:#8c9aa5}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>input{flex:1 1 140px}.row>.btn{flex:1 1 auto}
+.stack>*+*{margin-top:14px}.full{width:100%}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:14px}
+.or::before,.or::after{content:"";flex:1;height:2px;background:var(--line)}
+.note{font-size:14px;color:var(--muted);margin:4px 0 0}
+.plist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.plist li{display:flex;align-items:center;gap:10px;background:#f6ecd8;border-radius:12px;padding:6px 12px;min-height:42px}
+.dot{width:18px;height:18px;border-radius:50%;flex:none;background:var(--c);box-shadow:inset -3px -3px 5px rgba(0,0,0,.28),inset 3px 3px 4px rgba(255,255,255,.75)}
+.plist .nm{flex:1;font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plist .tag{font-size:14px;color:var(--muted)}
+.plist .pl{font:400 19px/1 "Titan One",Nunito,sans-serif;width:22px}
+.plist button{min-height:34px;padding:0 10px;border-radius:10px;border:2px solid var(--line);background:none;cursor:pointer}
+.codeline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.seg{display:flex;gap:8px}.seg button{flex:1;min-height:46px;border-radius:13px;border:2px solid var(--line);background:#fff;font-weight:900;cursor:pointer}
+.seg button[aria-pressed=true]{background:#2b7de9;border-color:#2b7de9;color:#fff}
+
+#hud{position:fixed;inset:0;pointer-events:none;display:none}
+#top{position:absolute;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+#sign{background:var(--paper);border-radius:15px;padding:8px 14px;display:flex;align-items:center;gap:12px;min-height:44px;box-shadow:0 3px 0 rgba(0,0,0,.2)}
+#run{font:400 20px/1 "Titan One",Nunito,sans-serif;color:var(--red);white-space:nowrap}
+#bells{display:flex;gap:3px}#bells svg{width:21px;height:23px;fill:#e0d3b8}#bells svg.on{fill:#f5a800}
+.rb{pointer-events:auto;min-width:44px;min-height:44px;border-radius:15px;border:0;background:var(--paper);font-weight:900;cursor:pointer;padding:0 14px;box-shadow:0 3px 0 rgba(0,0,0,.2)}
+.rb:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.2)}
+#inv{background:var(--gold)}
+#team{position:absolute;left:10px;top:calc(env(safe-area-inset-top) + 62px);display:grid;gap:3px;color:#fff;font-weight:900;font-size:14px;text-shadow:0 1px 3px rgba(0,20,40,.9)}
+#team div{display:flex;align-items:center;gap:6px}#team .dot{width:14px;height:14px}#team .off{opacity:.45}
+#menu{position:absolute;right:58px;top:calc(env(safe-area-inset-top) + 60px);display:grid;gap:8px;pointer-events:auto;background:var(--paper);border-radius:18px;padding:10px;z-index:3;box-shadow:0 5px 0 rgba(0,0,0,.2)}
+#say{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 142px);transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:999px;padding:8px 18px;font-weight:800;text-align:center;max-width:92vw;width:max-content}
+#say.big{border-radius:18px}
+#keys{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 18px);display:flex;gap:16px;align-items:center;justify-content:center}
+#drop{pointer-events:auto;width:112px;height:112px;border-radius:50%;border:6px solid var(--paper);background:radial-gradient(circle at 36% 28%,#ff8b80,var(--red) 45%,#cf2c22);color:#fff;font:400 25px/1.02 "Titan One",Nunito,sans-serif;cursor:pointer;box-shadow:0 7px 0 var(--red2),0 12px 20px rgba(0,20,40,.4);text-shadow:0 2px 0 rgba(120,10,0,.5);padding:0;transition:filter .2s}
+#drop:active{transform:translateY(5px);box-shadow:0 2px 0 var(--red2)}
+#drop small{display:block;font:900 13px/1.1 Nunito,sans-serif;text-shadow:none;margin-top:3px}
+#drop.quiet{filter:saturate(.45) brightness(.92)}
+#drop.ready{animation:beat .7s ease-in-out infinite alternate}
+@keyframes beat{from{transform:scale(1)}to{transform:scale(1.1)}}
+#keys .rb{min-width:84px;min-height:52px}
+.pips{display:flex;gap:5px;justify-content:center;margin-top:5px}.pips i{width:12px;height:12px;border-radius:50%;background:#fff}.pips i.no{background:rgba(255,255,255,.28)}
+#flash{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%) scale(.6);font:400 clamp(38px,12vw,68px)/1.02 "Titan One",Nunito,sans-serif;opacity:0;pointer-events:none;transition:opacity .2s,transform .3s cubic-bezier(.3,1.7,.6,1);text-align:center;z-index:3;color:#fff;-webkit-text-stroke:0;text-shadow:0 4px 0 var(--ink),0 0 22px rgba(0,30,60,.7);width:94vw}
+#flash.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#flash small{display:block;font:900 .32em Nunito,sans-serif;margin-top:8px;text-shadow:0 2px 6px #062}
+#over{background:none;align-items:end;padding:12px 12px calc(env(safe-area-inset-bottom) + 14px);pointer-events:none}
+#over .panel{pointer-events:auto;padding:16px 18px 18px}
+#over h1{font-size:27px;color:var(--ink);margin:0}
+#over .stack>*+*{margin-top:10px}#over .plist{grid-template-columns:repeat(auto-fill,minmax(138px,1fr))}
+</style>
+</head>
+<body>
+<canvas id="toy" aria-label="A wooden marble run you build piece by piece"></canvas>
+<div class="overlay" id="lobby">
+  <div class="panel stack">
+    <div><a class="back" href="../">← All games</a>
+      <h1>Clack <i>&amp;</i> <span>Roll</span></h1>
+      <p class="sub">Tap the glowing spots and wooden track clacks into place, all the way down to the bowl. Then everyone’s marble races down the run you built.</p></div>
+    <div><label for="nick">Your name</label><input id="nick" maxlength="16" placeholder="e.g. Jack" autocomplete="off"></div>
+    <button class="btn full" id="create">Start an online game</button>
+    <div class="or">or join a game</div>
+    <div><label for="code">Game code</label>
+      <div class="row"><input id="code" maxlength="4" placeholder="4 letters" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:4px"><button class="btn" id="join" style="flex:0 0 auto">Join</button></div></div>
+    <div class="or">alone on this phone</div>
+    <div class="row"><button class="btn ghost" id="solo">Play on my own</button><button class="btn ghost" id="soloMore" hidden></button></div>
+    <p class="note" id="lobbyNote">Everyone builds the same run together, 1 to 8 players. Friends can drop in at any time.</p>
+  </div>
+</div>
+<div class="overlay" id="wait" hidden>
+  <div class="panel stack">
+    <h1 style="font-size:32px">Game <span id="wCode"></span></h1>
+    <div class="codeline"></div>
+    <ul class="plist" id="plist"></ul>
+    <div id="from" hidden><span class="lab">Start at</span><div class="seg" id="seg"><button data-n="1">Run 1</button><button data-n="0"></button></div></div>
+    <p class="note" id="wNote"></p>
+    <div class="row" id="wBtns"></div>
+  </div>
+</div>
+<div id="hud">
+  <div id="top"><div id="sign"><span id="run"></span><span id="bells" role="img"></span></div><span style="display:flex;gap:8px"><button class="rb" id="inv" hidden>Invite</button><button class="rb" id="mBtn">Menu</button></span></div>
+  <div id="team"></div>
+  <div id="menu" hidden></div>
+  <div id="say" aria-live="polite" hidden></div>
+  <div id="keys"><button class="rb" id="undo">Undo</button><button id="drop"></button><button class="rb" id="hint">Hint</button></div>
+</div>
+<div class="overlay" id="over" hidden><div class="panel stack"><h1 id="oT"></h1><p class="note" id="oS" style="margin:0"></p><ul class="plist" id="oL"></ul><div class="row" id="oB"></div></div></div>
+<div id="flash" role="status"></div>
+
+<script src="../shared/sfx.js?v=4"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script src="../shared/config.js?v=4"></script>
+<script src="../shared/link.js?v=4"></script>
+<script src="../shared/room.js?v=4"></script>
+<script src="../shared/qr.js?v=4"></script>
+<script src="../shared/invite.js?v=4"></script>
+<script type="module">
+import { level, walk, canGo, options, hint, onLine } from './track.js';
+import { newRace, step, push, pull, PUSHES } from './sim.js';
+import { THREE, makeScene, makeMarble, freeMarble, COLORS } from './scene.js';
+import * as Snd from './sounds.js';
+const $=id=>document.getElementById(id),MAXP=8,PTS=[3,2,1];
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const nums=d=>[...d].map(Number);
+
+/* =================== HOST GAME =================== */
+/* Everyone builds one run. dirs: the track so far (see track.js), own: whose colour each piece has.
+   The race runs on this phone; the others get the marbles' places many times a second. */
+let G=null,race=null,solo=false,restT=0;
+const HOUSE=['Pip','Biscuit','Dot'];
+const best=()=>{try{return Math.max(1,Math.min(999,+localStorage.getItem('gn-marbles')||1))}catch(e){return 1}};
+const fresh=n=>{G={phase:'lobby',lv:n||1,dirs:'',own:[],seat:[],pts:{},cast:[],res:[],round:0};race=null};
+const slot=id=>{let i=G.seat.indexOf(id);if(i<0){i=G.seat.findIndex(x=>!room.players.some(p=>p.id===x));if(i<0)i=G.seat.length;G.seat[i]=id}return i%MAXP};
+function start(n){G.phase='build';G.lv=n;G.dirs='';G.own=[];G.cast=[];G.res=[];race=null}
+function dropAll(){
+  const ps=room.players.filter(p=>p.connected),used=new Set(ps.map(p=>slot(p.id)));
+  G.cast=ps.map(p=>({id:p.id,name:p.name,c:slot(p.id)}));
+  for(const n of HOUSE){if(G.cast.length>=4)break;let c=0;while(used.has(c))c++;used.add(c);G.cast.push({id:'~'+n,name:n,c,house:true})}
+  G.phase='race';G.round++;G.res=[];race=newRace(level(G.lv),nums(G.dirs),G.cast.map(c=>c.id));restT=0}
+function onAction(pid,a){
+  if(!G||!a)return;const L=level(G.lv),build=G.phase==='build';
+  if(a.k==='start'){if(pid===room.me&&G.phase==='lobby'){start(G.lv);room.broadcast()}return}
+  if(a.k==='lv'){if(pid===room.me&&G.phase==='lobby'){G.lv=Math.max(1,Math.min(best(),a.n|0));room.broadcast()}return}
+  if(a.k==='push'){if(race&&G.phase==='race'&&push(race,pid))room.emit({k:'e',l:[{e:'push',id:pid}]});return}
+  if(a.lv!==G.lv)return;
+  if(a.k==='go'&&build&&a.n===G.dirs.length&&G.dirs.length<60){const S=walk(L,nums(G.dirs));if([0,1,2,3].includes(a.d)&&canGo(L,S,a.d)){G.dirs+=a.d;G.own.push(slot(pid));room.broadcast()}return}
+  if(a.k==='undo'&&build&&a.n===G.dirs.length&&a.n){G.dirs=G.dirs.slice(0,-1);G.own.pop();room.broadcast();return}
+  if(a.k==='clear'&&build){G.dirs='';G.own=[];room.broadcast();return}
+  if(a.k==='drop'&&build){if(walk(L,nums(G.dirs)).done){dropAll();room.broadcast()}else room.emit({k:'t',c:slot(pid),d:G.dirs});return}
+  if(G.phase==='over'){
+    if(a.k==='next'){start(G.lv+1);room.broadcast()}
+    if(a.k==='again'){dropAll();room.broadcast()}
+    if(a.k==='fix'){G.phase='build';G.res=[];room.broadcast()}}
+  if(a.k==='skip'&&pid===room.me&&G.phase!=='lobby'){start(G.lv+1);room.broadcast()}
+}
+function viewFor(pid){if(!G)return null;
+  return{phase:G.phase,lv:G.lv,dirs:G.dirs,own:G.own,me:pid,host:room.me,round:G.round,cast:G.cast,res:G.res,
+    players:room.players.map(p=>({id:p.id,name:p.name,connected:p.connected,c:slot(p.id),pts:G.pts[p.id]||0}))}}
+let snapAcc=0;
+function hostTick(dt){
+  if(!race||G.phase!=='race')return;
+  const ev=step(race,dt);for(const e of ev)if(e.e==='in'){G.res.push(e.id);if(!e.id.startsWith('~')&&PTS[e.n-1]&&room.players.length>1)G.pts[e.id]=(G.pts[e.id]||0)+PTS[e.n-1]}
+  if(ev.length)room.emit({k:'e',l:ev});
+  snapAcc+=dt;if(snapAcc>=1/15){snapAcc=0;const r=x=>Math.round(x*1000)/1000;room.emit({k:'r',t:r(race.t),m:race.m.map(m=>[m.id,r(m.s),r(m.v),r(m.u),m.push,m.place])})}
+  if(race.over){restT+=dt;if(restT>1.5){for(const m of race.m)if(!m.place)G.res.push(m.id);G.phase='over';try{if(G.lv+1>best())localStorage.setItem('gn-marbles',G.lv+1)}catch(e){}room.broadcast()}}
+}
+
+/* =================== ROOM =================== */
+/* a saved game that isn't one of ours (an old Five Dice night, say) is left alone */
+const load=g=>{if(!g||typeof g.dirs!=='string'||!Number.isInteger(g.lv)||!Array.isArray(g.own)||!g.pts)return;G={...G,...g};if(G.phase==='race')G.phase='build'};
+const room=GameRoom({prefix:'marbles-netspecs-',ownInvite:true,maxPlayers:MAXP,onChange:()=>ui(),onAction,save:()=>G,load,viewFor,canJoin:()=>true,playing:()=>false,onEmit});
+
+/* =================== THE TOY =================== */
+const toy=makeScene($('toy'),calm);
+let shown={lv:0,dirs:'',phase:''},pend=0,mine=0;
+const balls=new Map(),loose=[];           // racing marbles by player; test marbles
+const colorOf=()=>{const v=room.view,p=v&&v.players.find(x=>x.id===v.me);return p?p.c:0};
+/* show this track; other people's pieces and your own arrive the same way */
+function lay(lv,dirs,own){
+  if(shown.lv!==lv){shown.lv=lv;shown.dirs='';toy.setLevel(level(lv))}
+  const was=shown.dirs;toy.setTrack(dirs,own,was===''&&dirs.length>1);shown.dirs=dirs;
+  if(dirs===was)return;idleT=0;
+  if(dirs.length>was.length){const S=toy.S,p=S.pieces[S.pieces.length-1];Snd.play('snap',dirs.length);if(p&&p.bell)Snd.play('bell');
+    if(S.done&&room.view&&room.view.phase!=='race'){$('say').hidden=true;setTimeout(()=>Snd.play('joined'),90);toy.burst(toy.bowlAt().clone(),null,22,.9);flash('It’s connected!','Drop the marbles!')}
+    else if(!S.done&&!options(level(lv),S).length)tell('That’s a dead end. Tap Undo')}
+  else Snd.play('undo')}
+function go(d){const v=room.view;if(!v||v.phase!=='build')return false;const L=level(v.lv),S=walk(L,nums(shown.dirs));if(!canGo(L,S,d))return false;
+  const n=shown.dirs.length;try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}
+  if(!room.isHost){pend=performance.now()+900;lay(v.lv,shown.dirs+d,[...ownNow,mine]);ownNow=[...ownNow,mine]}
+  room.act({k:'go',n,d,lv:v.lv});paintKeys();return true}
+function undo(){const v=room.view;if(!v||v.phase!=='build'||!shown.dirs)return;const n=shown.dirs.length;
+  if(!room.isHost){pend=performance.now()+900;ownNow=ownNow.slice(0,-1);lay(v.lv,shown.dirs.slice(0,-1),ownNow)}
+  room.act({k:'undo',n,lv:v.lv});paintKeys()}
+let ownNow=[];
+/* what the host says goes, but give your own last tap a moment to reach them */
+function settle(){const v=room.view;if(!v||v.phase==='lobby')return;
+  if(performance.now()<pend&&v.phase==='build'&&v.lv===shown.lv&&v.dirs!==shown.dirs&&(v.dirs.startsWith(shown.dirs)||shown.dirs.startsWith(v.dirs)))return;
+  ownNow=v.own.slice();if(v.lv!==shown.lv||v.dirs!==shown.dirs||v.own.join()!==shown.own){lay(v.lv,v.dirs,v.own);shown.own=v.own.join()}}
+
+/* ---------- fingers: tap a glowing spot, draw along the board, or drag beside it to look around ---------- */
+let touch=null;const cv=$('toy');
+const building=()=>room.view&&room.view.phase==='build'&&$('hud').style.display==='block';
+cv.addEventListener('pointerdown',e=>{$('menu').hidden=true;if(touch)return;touch={id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,draw:false,far:0};try{cv.setPointerCapture(e.pointerId)}catch(_){}
+  if(building()){const o=toy.pick(e.clientX,e.clientY);if(o){touch.draw=true;touch.hit=true;go(o.e)}else if(toy.nearEnd(e.clientX,e.clientY))touch.draw=true}});
+cv.addEventListener('pointermove',e=>{if(!touch||e.pointerId!==touch.id)return;const dx=e.clientX-touch.x,dy=e.clientY-touch.y;touch.far=Math.max(touch.far,Math.hypot(e.clientX-touch.x0,e.clientY-touch.y0));touch.x=e.clientX;touch.y=e.clientY;
+  if(touch.draw){if(!building()||touch.far<9)return;const c=toy.cell(e.clientX,e.clientY);if(!c||c.off>.37)return;const o=toy.opt.find(o=>o.x===c.x&&o.z===c.z);if(o){go(o.e);return}
+    const P=toy.S.pieces,l=P[P.length-1];if(l&&l.x===c.x&&l.z===c.z&&!(toy.S.x===c.x&&toy.S.z===c.z))undo();return}
+  if(touch.far>7)toy.orbit(dx,dy)});
+const lift=e=>{if(!touch||e.pointerId!==touch.id)return;const t=touch;touch=null;if(e.type==='pointerup'&&!t.hit&&t.far<8&&building())reach(e.clientX,e.clientY)};
+cv.addEventListener('pointerup',lift);cv.addEventListener('pointercancel',lift);
+/* a tap further off, straight ahead of the open end: lay everything up to there */
+function reach(X,Y){const c=toy.cell(X,Y);if(!c)return;const L=level(room.view.lv);
+  for(const o of toy.opt){let d=nums(shown.dirs),S=toy.S,k=0;for(;k<9;k++){if(!canGo(L,S,o.e))break;d=[...d,o.e];S=walk(L,d);if(S.x===c.x&&S.z===c.z){k++;for(let i=0;i<k;i++)setTimeout(()=>go(o.e),i*110);return}}}}
+addEventListener('keydown',e=>{if(!building()||/^(INPUT|BUTTON)$/.test(document.activeElement.tagName)&&e.key===' ')return;const i=['ArrowDown','ArrowRight','ArrowUp','ArrowLeft'].indexOf(e.key);
+  if(i>=0){e.preventDefault();go((i+Math.round(toy.yaw/(Math.PI/2))+8)%4)}else if(e.key==='Backspace'){e.preventDefault();undo()}else if(e.key===' '||e.key==='Enter')$('drop').click()});
+
+/* ---------- test marbles: roll as far as there is track, then hop off across the table ---------- */
+function testDrop(c){const m=makeMarble(COLORS[c]);toy.scene.add(m);loose.push({m,s:.9,v:0,n:0,vel:null,t:0,T:toy.T,k:.7});Snd.play('go')}
+function rollLoose(dt){let loud=0;for(let i=loose.length-1;i>=0;i--){const o=loose[i];
+  if(!o.vel){if(o.T!==toy.T){if(o.s>toy.T.len){o.T=null}else o.T=toy.T}const q=o.T&&onLine(toy.T,o.s,o.n);
+    if(q){o.n=q.n;pull(q,o,dt,o.k);o.s+=o.v*dt;loud=o.hush?loud:Math.max(loud,o.v/3);if(q.i!==o.i){o.i=q.i;if(q.i>=0&&!o.hush){Snd.play('bar',Snd.tuneFor(shown.lv)[1][q.i%26],.16)}}
+      if(o.s<toy.T.len-.02){toy.put(o.m,o.s,0,o.n);continue}
+      if(toy.T.done){freeMarble(o.m);loose.splice(i,1);continue}
+      o.vel=new THREE.Vector3(...q.t).multiplyScalar(Math.max(1.2,o.v));o.vel.y+=.4}else o.vel=new THREE.Vector3(0,.5,.6)}
+  o.t+=dt;o.vel.y-=8*dt;o.m.position.addScaledVector(o.vel,dt);o.m.rotation.x+=o.vel.z*dt*7;o.m.rotation.z-=o.vel.x*dt*7;const L=level(shown.lv),p=o.m.position,on=p.x>-.6&&p.x<L.w-.4&&p.z>-.6&&p.z<L.d-.4,g=(on?0:-.3)+.115;
+  if(p.y<g&&o.vel.y<0){p.y=g;if(o.vel.y<-.7&&!o.hush)Snd.play('bounce',-o.vel.y/5);o.vel.y*=-.52;if(Math.abs(o.vel.y)<.35)o.vel.y=0;o.vel.x*=.86;o.vel.z*=.86}
+  if(o.t>3.4){o.m.scale.setScalar(Math.max(.01,1-(o.t-3.4)*4))}if(o.t>3.65){freeMarble(o.m);loose.splice(i,1)}}
+  return loud}
+
+/* ---------- the race, as this phone sees it ---------- */
+let raceT=-3,leadI=null;
+function onEmit(d){if(!d)return;
+  if(d.k==='t'){if(d.d===shown.dirs||room.isHost){testDrop(d.c);if(d.c===mine)tell(d.d?'Not quite there yet. Keep building to the bowl':'Whoops! Tap a glowing spot to lay some track')}return}
+  if(d.k==='e'&&Array.isArray(d.l)){for(const e of d.l)happen(e);return}
+  if(d.k==='r'&&Array.isArray(d.m)&&!room.isHost){raceT=d.t;for(const [id,s,v,u,p,pl] of d.m){const b=balls.get(id);if(b){b.ts=s;b.v=v;b.tu=u;b.push=p;b.place=pl}}}}
+const nm=id=>{const v=room.view;if(!v)return'';if(id===v.me)return'You';const c=v.cast.find(x=>x.id===id);return c?c.name:'Someone'};
+let raced=[];
+function happen(e){
+  if(e.e==='tick'){Snd.play('tick');flash('Ready…');return}
+  if(e.e==='go'){raceT=Math.max(0,raceT);Snd.play('go');flash('Go!');paintKeys();return}
+  if(e.e==='tap'){Snd.play('clink');return}
+  if(e.e==='push'){const b=balls.get(e.id);if(b){toy.burst(b.m.position.clone(),COLORS[b.c],7,.5);if(e.id===room.view.me){Snd.play('push');paintKeys()}}return}
+  if(e.e==='in'){raced.push(e.id);Snd.play('bowl');if(e.n===1){toy.burst(toy.bowlAt().clone(),null,46,1.25);SFX.play('cheer');const me=e.id===room.view.me;flash(me?'You win!':nm(e.id)+' wins!')}}}
+function castMarbles(v){const want=new Set(v.phase==='race'||v.phase==='over'?v.cast.map(c=>c.id):[]);
+  for(const [id,b] of balls)if(!want.has(id)||b.round!==v.round){freeMarble(b.m);balls.delete(id)}
+  for(const c of v.cast)if(want.has(c.id)&&!balls.has(c.id)){const m=makeMarble(COLORS[c.c]);toy.scene.add(m);const pl=v.phase==='over'?v.res.indexOf(c.id)+1:0;balls.set(c.id,{m,c:c.c,round:v.round,s:pl?1e3:1,ts:pl?1e3:1,v:0,u:0,tu:0,n:0,push:PUSHES,place:pl,note:0,i:-1})}}
+function rollRace(dt){const v=room.view,T=toy.T;if(!v||!T||!balls.size||!T.done)return 0;let loud=0,lead=null;
+  if(room.isHost&&race){raceT=race.t;for(const m of race.m){const b=balls.get(m.id);if(b){b.s=b.ts=m.s;b.u=b.tu=m.u;b.v=m.v;b.push=m.push;b.place=m.place}}}
+  for(const [id,b] of balls){
+    if(!(room.isHost&&race)){b.ts=Math.min(T.len,b.ts+(raceT>=0?b.v*dt:0));if(Math.abs(b.ts-b.s)>1.5)b.s=b.ts;else b.s+=(b.ts-b.s)*Math.min(1,dt*12);b.u+=(b.tu-b.u)*Math.min(1,dt*12)}
+    if(v.phase==='over'){b.fin=Math.max(b.fin||0,b.s)+1.6*dt;b.place=b.place||v.res.indexOf(id)+1}const q=toy.put(b.m,Math.min(T.len-.05,Math.max(b.s,b.fin||0)),b.u,b.n);b.n=q.n;if(b.place){b.nest=Math.min(1,(b.nest||0)+dt*(v.phase==='over'?1.1:.5));toy.settle(b.m,b.place,balls.size,b.nest)}if(!lead||b.s>lead.s)lead=b;b.q=q}
+  const me=balls.get(v.me)||lead;leadI=lead;if(!me||v.phase!=='race')return 0;
+  // your marble plays the tune, one note for every stretch of track
+  if(raceT>=0&&!me.place){const k=Math.floor((me.s-T.gate+.4)/.92);if(me.s>T.gate-.4&&k>=me.note){const t=Snd.tuneFor(v.lv)[1];Snd.play('bar',t[k%t.length]);me.note=k+1}loud=me.v/3}
+  if(me.q.i!==me.i){me.i=me.q.i;const p=toy.S.pieces[me.i];if(p&&p.bell){Snd.play('bell');toy.ring(p)}}
+  if(me.q.f!==me.f){if(me.q.f==='O')Snd.play('loop');if(me.q.f==='a')Snd.play('fly');if(me.f==='a')Snd.play('land');me.f=me.q.f}
+  return me.q.f==='a'?0:loud}
+const camAt=new THREE.Vector3();
+toy.follow(()=>{const v=room.view;if(calm||!v||(v.phase!=='race'&&v.phase!=='over')||!balls.size||!toy.T)return null;const tall=innerHeight>innerWidth;
+  if(v.phase==='over')return{p:toy.bowlAt(),d:tall?5.2:4.4,low:tall?1:.8};
+  const me=balls.get(v.me)||leadI;if(!me)return null;if(raceT<0){camAt.copy(me.m.position);camAt.z+=.7;return{p:camAt,d:tall?6.2:4.8}}
+  if(me.place)return{p:toy.bowlAt(),d:tall?4:3.4};return{p:me.m.position,d:tall?6:4.8}});
+
+/* =================== LOOP =================== */
+let last=performance.now(),slow=0,frames=0,idleT=0,nag=0,tNow=0;
+function loop(){
+  const n=performance.now(),dt=Math.min((n-last)/1000,.1);last=n;tNow+=dt;const v=room.view;
+  // an older phone that can't keep up draws a little coarser instead of stuttering
+  if(!document.hidden&&++frames>30){slow+=dt;if(frames===90){if(slow/60>.03&&toy.renderer.getPixelRatio()>1){toy.renderer.setPixelRatio(Math.max(1,toy.renderer.getPixelRatio()*.75));toy.fit()}frames=slow=0}}
+  if(room.isHost&&G)hostTick(dt);
+  settle();const a=rollLoose(dt),b=rollRace(dt);Snd.rolling(Math.max(a,b));
+  if(v&&v.phase==='build'){idleT+=dt;if(idleT>14&&!toy.S.done){idleT=0;tell(shown.dirs?'Stuck? Tap Hint and it adds a piece for you':'Tap a glowing spot to lay your first piece')}}
+  if(!v||v.phase==='lobby')demo(dt);
+  toy.tick(dt,tNow);requestAnimationFrame(loop)}
+
+/* the toy plays by itself behind the start screen */
+let demoT=0,demoI=0;
+function demo(dt){if(shown.demo!==1){shown={lv:0,dirs:'',phase:'',demo:1};demoI=0;demoT=0;clearBalls();toy.setLevel(level(8));toy.setOpen(false);toy.setPad(20,20)}
+  const L=level(8);demoT+=dt;if(demoI<L.best.length&&demoT>.28){demoT=0;demoI++;toy.setTrack(L.best.slice(0,demoI).join(''),L.best.slice(0,demoI).map((_,i)=>i%5))}else if(demoI>=L.best.length&&demoT>1.7&&!document.hidden){demoT=0;const m=makeMarble(COLORS[(Math.random()*8)|0]);toy.scene.add(m);loose.push({m,s:.9,v:0,n:0,vel:null,t:0,T:toy.T,k:.7,hush:true})}}
+function clearBalls(){for(const b of balls.values())freeMarble(b.m);balls.clear();for(const o of loose)freeMarble(o.m);loose.length=0}
+
+/* =================== UI =================== */
+let sayT=null;function tell(t,ms){const s=$('say');s.textContent=t;s.className=t.length>40?'big':'';s.hidden=false;clearTimeout(sayT);sayT=setTimeout(()=>{s.hidden=true},ms||3600)}
+let flT=null;function flash(t,sub){const f=$('flash');f.textContent=t;if(sub){const s=document.createElement('small');s.textContent=sub;f.append(s)}f.classList.add('show');clearTimeout(flT);flT=setTimeout(()=>f.classList.remove('show'),1500)}
+function btn(label,fn,cls){const b=document.createElement('button');b.className='btn '+(cls||'');b.textContent=label;b.addEventListener('click',fn);return b}
+function person(name,c,tag,x,pl){const li=document.createElement('li'),d=document.createElement('span'),n=document.createElement('span'),t=document.createElement('span');if(pl){const q=document.createElement('span');q.className='pl';q.textContent=pl;li.append(q)}d.className='dot';d.style.setProperty('--c',COLORS[c]);n.className='nm';n.textContent=name;t.className='tag';t.textContent=tag;li.append(d,n,t);if(x)li.append(x);return li}
+const BELL='<path d="M12 1.500a2 2 0 0 0-2 2v.6C6.600 5 4.600 7.900 4.600 11.300v4.600L2.800 18.600c-.4.600 0 1.400.7 1.400h17c.7 0 1.100-.8.7-1.400l-1.800-2.700v-4.600c0-3.400-2-6.300-5.400-7.200v-.6a2 2 0 0 0-2-2zM9.200 21.300a2.900 2.900 0 0 0 5.600 0z"/>';
+function paintKeys(){const v=room.view;if(!v||v.phase==='lobby')return;const build=v.phase==='build',S=toy.S,d=$('drop'),done=S&&S.done;
+  $('undo').hidden=$('hint').hidden=!build;$('undo').disabled=!shown.dirs;$('undo').style.opacity=shown.dirs?1:.5;$('hint').style.visibility=done?'hidden':'';
+  if(build){d.hidden=false;d.className=done?'ready':'quiet';d.innerHTML=done?'DROP!':'Test<small>one marble</small>'}
+  else{const b=balls.get(v.me);d.hidden=v.phase!=='race'||!b||!!b.place;d.className=raceT<0?'quiet':'';const k=b?b.push:0;d.innerHTML='Push!<span class="pips">'+Array.from({length:PUSHES},(_,i)=>'<i'+(i<k?'':' class="no"')+'></i>').join('')+'</span>'}
+  const L=level(v.lv),n=S?S.rung:0;$('bells').innerHTML=L.bells.map((_,i)=>`<svg viewBox="0 0 24 24" class="${i<n?'on':''}">${BELL}</svg>`).join('');$('bells').setAttribute('aria-label',n+' of '+L.bells.length+' bells')}
+let seenOver=0,greeted=0;
+function ui(){
+  const v=room.view;
+  if(!v){if(room.active||!$('wait').hidden)showWait(null);return}
+  if(v.phase==='lobby'){showWait(v);return}
+  const was=shown.phase,newLv=shown.lv!==v.lv||shown.demo;if(shown.demo){clearBalls();shown={lv:0,dirs:'',phase:''}}
+  $('wait').hidden=true;$('lobby').hidden=true;$('hud').style.display='block';mine=colorOf();
+  toy.setPad(96,150);settle();castMarbles(v);toy.setOpen(v.phase==='build');
+  if(v.phase==='race'&&(was!=='race'||shown.round!==v.round)){raceT=-3;raced=[];$('over').hidden=true;for(const o of loose)freeMarble(o.m);loose.length=0;tell('Tap Push to give your marble a nudge',3200)}
+  if(v.phase!=='race'&&was==='race')toy.frame();
+  shown.phase=v.phase;shown.round=v.round;
+  $('run').textContent='Run '+v.lv;$('inv').hidden=solo||!room.isHost||v.players.some(p=>p.id!==v.me&&p.connected);
+  if(v.phase==='build'&&newLv){$('over').hidden=true;$('say').hidden=true;const L=level(v.lv);flash('Run '+v.lv,'♪ '+Snd.tuneFor(v.lv)[0]);
+    const first={1:'Tap the glowing spots down to the bowl',2:'Pass through the gold bell on your way',3:'The purple spot makes a corkscrew',4:'Bells are a bonus. Getting to the bowl always counts',5:'The orange ramp jumps the river'}[v.lv];if(first)setTimeout(()=>{if(room.view&&room.view.lv===v.lv&&room.view.phase==='build')tell(first,6500)},900)}
+  const T=$('team');T.innerHTML='';if(v.players.length>1)for(const p of v.players){const d=document.createElement('div'),s=document.createElement('span');s.className='dot';s.style.setProperty('--c',COLORS[p.c]);d.append(s,(p.id===v.me?'You':p.name)+' '+p.pts);if(!p.connected)d.className='off';T.append(d)}
+  paintKeys();if(v.phase==='over')showOver(v);else $('over').hidden=true}
+function showOver(v){
+  const L=level(v.lv),S=toy.S,win=v.res[0],group=v.players.length>1;$('oT').textContent=win===v.me?'Your marble wins!':nm(win)+'’s marble wins!';
+  $('oS').textContent=L.bells.length?(S.rung===L.bells.length?'You rang every bell!':'You rang '+S.rung+' of '+L.bells.length+' bells.'):'That’s your first run built.';
+  const l=$('oL');l.innerHTML='';v.res.slice(0,group?8:4).forEach((id,i)=>{const c=v.cast.find(x=>x.id===id);if(c)l.append(person(id===v.me?'You':c.name,c.c,group&&!c.house&&PTS[i]?'+'+PTS[i]:'',null,i+1))});
+  const B=$('oB');B.innerHTML='';B.append(btn('Next run',()=>room.act({k:'next',lv:v.lv})),btn('Race again',()=>room.act({k:'again',lv:v.lv}),'ghost'));if(S.rung<L.bells.length)B.append(btn('Get all the bells',()=>room.act({k:'fix',lv:v.lv}),'ghost'));
+  $('over').hidden=false;$('menu').hidden=true;if(seenOver!==v.round){seenOver=v.round;SFX.play(win===v.me?'win':'word')}}
+$('drop').addEventListener('click',()=>{const v=room.view;if(!v)return;if(v.phase==='build')room.act({k:'drop',lv:v.lv});else if(v.phase==='race')room.act({k:'push'})});
+$('undo').addEventListener('click',()=>undo());
+$('hint').addEventListener('click',()=>{const v=room.view;if(!v||v.phase!=='build')return;const h=hint(level(v.lv),nums(shown.dirs));if(h==='undo'){undo();tell('That way was stuck, so I took one back',2200)}else if(h!==null)go(h)});
+$('inv').addEventListener('click',()=>GN.invite());
+$('mBtn').addEventListener('click',()=>{const m=$('menu');if(!m.hidden){m.hidden=true;return}m.innerHTML='';const v=room.view,add=(t,f,c)=>m.append(btn(t,()=>{m.hidden=true;f()},c));
+  if(!solo)add('Invite',()=>GN.invite());if(v&&v.phase==='build'){add('Clear the track',()=>room.act({k:'clear',lv:v.lv}),'ghost')}if(room.isHost&&v)add('Skip this run',()=>room.act({k:'skip',lv:v.lv}),'ghost');add('Leave',leave,'ghost');m.hidden=false});
+function showWait(v){
+  $('lobby').hidden=true;$('over').hidden=true;$('hud').style.display='none';$('wait').hidden=false;$('wCode').textContent=room.code;
+  const l=$('plist');l.innerHTML='';
+  (v?v.players:[]).forEach(p=>{let x=null;if(room.isHost&&p.id!==room.me){x=document.createElement('button');x.textContent='Remove';x.addEventListener('click',()=>room.removePlayer(p.id))}l.append(person(p.name+(p.id===v.me?' (you)':''),p.c,p.id===v.host?'Host':p.connected?'Ready':'Reconnecting…',x))});
+  const b=best();$('from').hidden=!v||!room.isHost||b<2;if(!$('from').hidden){const [x,y]=$('seg').children;y.textContent='Run '+b;y.dataset.n=b;for(const q of [x,y])q.setAttribute('aria-pressed',String(+q.dataset.n===v.lv))}
+  $('wNote').textContent=!v?room.status||'Connecting…':room.isHost?room.status||'Start now if you like. Friends drop in whenever they open the link.':'You’re in! Waiting for the host to start…';
+  const w=$('wBtns');w.innerHTML='';w.append(btn('Leave',leave,'ghost'))}
+for(const s of $('seg').children)s.addEventListener('click',()=>room.act({k:'lv',n:+s.dataset.n}));
+
+/* =================== LOBBY =================== */
+$('nick').value=(()=>{try{return localStorage.getItem('gn-name')||''}catch(e){return''}})();
+const nick=()=>{const n=$('nick').value.trim().slice(0,16);try{localStorage.setItem('gn-name',n)}catch(e){}return n||'Player'};
+function needLib(){if(room.ready())return false;$('lobbyNote').textContent='Couldn’t load the connection library. Check your internet and reload.';return true}
+function reset(){shown={lv:0,dirs:'',phase:''};ownNow=[];pend=0;race=null;seenOver=0;clearBalls();$('over').hidden=true;$('menu').hidden=true;$('say').hidden=true}
+function more(){const b=best();$('soloMore').hidden=b<2;$('soloMore').textContent='Carry on at run '+b}more();
+$('create').addEventListener('click',()=>{if(needLib())return;solo=false;reset();fresh(1);room.host(nick())});
+const alone=n=>{if(needLib())return;solo=true;reset();fresh(n);room.host(nick(),{local:true});room.act({k:'start'})};
+$('solo').addEventListener('click',()=>alone(1));$('soloMore').addEventListener('click',()=>alone(best()));
+$('join').addEventListener('click',()=>{const c=$('code').value.trim().toUpperCase();
+  if(!/^[A-Z0-9]{4}$/.test(c)){$('lobbyNote').textContent='Enter the 4-letter code from the host’s screen.';return}
+  if(needLib())return;solo=false;G=null;reset();room.join(c,nick());showWait(null)});
+$('code').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click()});
+function leave(){room.leave();G=null;reset();Snd.rolling(0);more();$('wait').hidden=true;$('hud').style.display='none';$('lobby').hidden=false;history.replaceState(null,'',location.pathname)}
+const q=new URLSearchParams(location.search).get('g');
+if(q&&/^[A-Za-z0-9]{4}$/.test(q)){$('code').value=q.toUpperCase();$('lobbyNote').textContent='You’ve been invited! Type your name and tap Join.'}
+requestAnimationFrame(loop);
+window.__marbles={toy,get G(){return G},get race(){return race},get shown(){return shown},get balls(){return balls},get loose(){return loose},get raceT(){return raceT},level,walk,go};
+</script>
+<script>SFX.button({right:'9px',top:'calc(env(safe-area-inset-top) + 62px)'})</script>
+</body>
+</html>
