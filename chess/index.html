@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>3D Chess</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quiet game by the lamp, a good wooden set, no hurry
+   IDEA: a real board on a table that you can turn, tilt and lean over
+   PICTURE: maple and walnut pieces with soft lamp shadows on a felt-green table
+   COLOUR and TYPE: deep bottle green, maple cream, walnut, a little brass; Playfair Display for titles, Nunito for the rest
+   LAYOUT: the board fills the screen; both players across the top, last moves and view buttons at the bottom */
+:root{--ink:#f4ead6;--muted:#b9b39c;--panel:rgba(18,32,27,.93);--line:rgba(240,225,190,.2);--brass:#e0b257;--green:#1d3a30;--good:#7fd48d}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#0f1f19;color:var(--ink);font:16px/1.4 Nunito,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+button,input{font:inherit}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.btn{min-height:46px;padding:0 16px;border-radius:12px;border:0;background:var(--brass);color:#2c1d07;font-weight:800;cursor:pointer;box-shadow:0 4px 0 #94702b}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #94702b}
+.btn.ghost{background:rgba(240,225,190,.1);color:var(--ink);box-shadow:none;border:1px solid var(--line)}
+.btn[disabled]{opacity:.4;pointer-events:none}
+.btn:focus-visible,input:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.overlay{position:fixed;inset:0;display:grid;place-items:center;padding:20px;overflow:auto;z-index:5;background:linear-gradient(180deg,rgba(10,22,17,.35),rgba(10,22,17,.8))}
+.panel{width:min(430px,100%);background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:22px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.back{display:inline-block;color:var(--muted);text-decoration:none;font-weight:700;margin-bottom:4px;padding:6px 0}
+h1{font:800 clamp(40px,12vw,56px)/1 "Playfair Display",Georgia,serif;margin:0 0 8px;color:var(--ink)}
+h1 span{color:var(--brass)}
+.sub{color:var(--muted);margin:0 0 18px}
+label,.lab{display:block;font-weight:800;margin:0 0 6px}
+input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:rgba(0,0,0,.35);color:var(--ink);font-size:17px}
+input::placeholder{color:#85887a}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>input{flex:1 1 140px}
+.stack>*+*{margin-top:14px}.full{width:100%}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:14px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.note{font-size:14px;color:var(--muted);margin:4px 0 0}
+.seg{display:flex;gap:8px}.seg button{flex:1;min-height:46px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:var(--ink);font-weight:800;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--brass);color:#2c1d07}
+
+#game{position:fixed;inset:0;pointer-events:none;display:none}
+#top{position:absolute;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pl{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:5px 10px 6px;min-height:50px}
+.pl.on{border-color:var(--brass)}
+.pl .n{display:flex;align-items:center;gap:7px;font-weight:800;line-height:1.2}
+.pl .n span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl .n i{width:14px;height:14px;border-radius:50%;flex:none;border:2px solid #b08a4c}
+.pl .n i.w{background:#f6e7c8}.pl .n i.b{background:#3c2415}
+.pl .n b{margin-left:auto;color:var(--brass);font-size:14px}
+.pl .cap{height:18px;font:15px/18px "Segoe UI Symbol","Noto Sans Symbols2","Apple Symbols",sans-serif;letter-spacing:-2px;color:#d9cba7;white-space:nowrap;overflow:hidden}
+#status{position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 74px);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 16px;font-weight:800;text-align:center;width:max-content;max-width:calc(100vw - 20px)}
+#status.chk{background:#7d2320;border-color:#e58d80}
+#foot{position:absolute;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 10px);display:grid;gap:8px;pointer-events:none}
+#log{justify-self:center;max-width:100%;overflow:hidden;white-space:nowrap;color:#d9d2ba;font-weight:700;font-size:14px;text-shadow:0 1px 3px #000;direction:rtl;text-overflow:clip}
+#log bdi{direction:ltr;unicode-bidi:isolate}
+#log b{color:var(--brass)}
+#acts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;pointer-events:auto;padding-left:48px}
+#acts .btn{background:var(--panel);min-height:46px;padding:0 14px}
+#acts .btn:not(.ghost){background:var(--brass)}
+#menu{position:absolute;right:8px;bottom:calc(env(safe-area-inset-bottom) + 92px);display:grid;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px;pointer-events:auto;min-width:210px}
+#ask{position:absolute;left:50%;top:30%;transform:translateX(-50%);width:min(330px,92vw);background:var(--panel);border:1px solid var(--brass);border-radius:18px;padding:16px;text-align:center;pointer-events:auto}
+#ask p{margin:0 0 12px;font-weight:800;font-size:18px}
+#ask .row{justify-content:center}
+#ask .pp{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#ask .pp button{min-height:74px;border-radius:14px;border:1px solid var(--line);background:rgba(240,225,190,.1);color:var(--ink);font-weight:700;font-size:13px;cursor:pointer;padding:4px}
+#ask .pp button span{display:block;font:38px/1.05 "Segoe UI Symbol","Noto Sans Symbols2","Apple Symbols",sans-serif}
+#flash{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%) scale(.7);z-index:4;pointer-events:none;opacity:0;transition:opacity .25s,transform .3s cubic-bezier(.3,1.6,.6,1);font:800 clamp(38px,12vw,68px)/1.05 "Playfair Display",Georgia,serif;text-align:center;color:var(--brass);text-shadow:0 3px 0 #24170a,0 0 26px #000,0 0 8px #000;width:94vw}
+#flash.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#flash small{display:block;font:800 .34em Nunito,sans-serif;color:#fff;margin-top:6px}
+@media (orientation:landscape) and (max-height:559px){
+  #top{grid-template-columns:1fr;right:auto;width:190px}#status{left:8px;transform:none;top:calc(env(safe-area-inset-top) + 130px);max-width:190px;border-radius:14px;padding:6px 12px}
+  #foot{left:auto;width:190px;top:calc(env(safe-area-inset-top) + 8px);bottom:auto}#acts{flex-direction:column;padding:0}#log{justify-self:end}#menu{right:206px;bottom:8px}}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="Chess board you can turn. Drag to turn it, tap a piece and then a square to move."></canvas>
+<div class="overlay" id="lobby">
+  <div class="panel stack">
+    <div><a class="back" href="../">← All games</a>
+      <h1><span>3D</span> Chess</h1>
+      <p class="sub">The classic game on a wooden board you can turn and tilt with a finger. Tap a piece and it shows you where it can go.</p></div>
+    <div><label for="nick">Your name</label><input id="nick" maxlength="16" placeholder="e.g. Jack" autocomplete="off"></div>
+    <button class="btn full" id="create">Start an online game</button>
+    <div class="or">or join your friend</div>
+    <div><label for="code">Game code</label>
+      <div class="row"><input id="code" maxlength="4" placeholder="4 letters" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:4px"><button class="btn" id="join">Join</button></div></div>
+    <div class="or">on this phone</div>
+    <div class="row"><button class="btn ghost" style="flex:1" id="local">Pass and play</button><button class="btn ghost" style="flex:1" id="solo">Vs computer</button></div>
+    <p class="note" id="lobbyNote">Start a game, invite your friend, then tap Start now. You have White, so you can make your first move before they’re in.</p>
+  </div>
+</div>
+<div class="overlay" id="setup" hidden>
+  <div class="panel stack">
+    <h1 style="font-size:34px">Vs computer</h1>
+    <div><span class="lab">How good is it?</span><div class="seg" id="lvl"><button data-v="easy" aria-pressed="true">Easy</button><button data-v="medium" aria-pressed="false">Medium</button><button data-v="hard" aria-pressed="false">Hard</button></div></div>
+    <div><span class="lab">You play</span><div class="seg" id="col"><button data-v="w" aria-pressed="true">White, you start</button><button data-v="b" aria-pressed="false">Black</button></div></div>
+    <div class="row"><button class="btn" style="flex:2" id="go">Start</button><button class="btn ghost" style="flex:1" id="setBack">Back</button></div>
+  </div>
+</div>
+<div id="game">
+  <div id="top"><div class="pl" id="p0"></div><div class="pl" id="p1"></div></div>
+  <div id="status" aria-live="polite"></div>
+  <div id="ask" hidden></div>
+  <div id="menu" hidden></div>
+  <div id="foot"><div id="log"></div><div id="acts"></div></div>
+</div>
+<div id="flash" role="status"></div>
+
+<script src="../shared/sfx.js?v=4"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script src="../shared/config.js?v=4"></script>
+<script src="../shared/link.js?v=4"></script>
+<script src="../shared/net.js?v=4"></script>
+<script src="../shared/qr.js?v=4"></script>
+<script src="../shared/invite.js?v=4"></script>
+<script src="rules.js"></script>
+<script type="module">
+import { THREE, buildSet, makePiece, SQ } from './set3d.js';
+const C=window.Chess,$=id=>document.getElementById(id);
+/* Players are seats: 0 is the host (or you), 1 the friend (or the computer). In game g the player g%2 has White. */
+let mode=null,local={g:0,moves:[]},level='easy',autoTurn=true;
+const wins=[0,0],counted=new Set();
+const net=GameNet({prefix:'chess-netspecs-',maxMoves:1200,onChange:()=>render(),onReset:()=>{shownN=-1;sel=-1;askOff()}});
+net.inviteAt='position:fixed;z-index:30;right:10px;top:calc(env(safe-area-inset-top) + 116px)';
+const st=()=>mode==='online'?net.state:local,white=()=>st().g%2;
+const mySeat=()=>mode==='online'?(net.isHost?0:1):mode==='solo'?0:null;
+let R=null,Rkey='';
+function game(){const s=st(),k=s.g+':'+s.moves.join();if(k!==Rkey){Rkey=k;R=C.replay(s.moves,white())}return R}
+
+/* =================== 3D =================== */
+const canvas=$('cv');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(36,1,.1,120);
+const set=buildSet(scene);
+let dirty=true;const tweens=[];
+const pieces=new Map();                       // square -> mesh
+const pos=q=>[((q&7)-3.5)*SQ,-((q>>3)-3.5)*SQ];
+function place(m,q){const [x,z]=pos(q);m.position.set(x,0,z)}
+function rebuild(b){for(const m of pieces.values())scene.remove(m);pieces.clear();for(let q=0;q<64;q++)if(b[q]){const m=makePiece(Math.abs(b[q]),b[q]>0);place(m,q);scene.add(m);pieces.set(q,m)}dirty=true}
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function tween(ms,f,done){if(calm||document.hidden){f(1);done&&done();dirty=true;return}tweens.push({t0:performance.now(),ms,f,done})}
+const ease=t=>t<.5?2*t*t:1-(-2*t+2)**2/2;
+function slide(m,a,b,hop,done){const [x0,z0]=pos(a),[x1,z1]=pos(b);tween(260+Math.hypot(x1-x0,z1-z0)*42,t=>{const e=ease(t);m.position.set(x0+(x1-x0)*e,Math.sin(Math.PI*t)*hop,z0+(z1-z0)*e)},done)}
+let moving=0;
+function animate(L,g){
+  const m=pieces.get(L.from);if(!m){rebuild(g.s.b);return}
+  moving++;const v=L.tookAt!==undefined&&L.took?pieces.get(L.tookAt):null;if(v)pieces.delete(L.tookAt);
+  pieces.delete(L.from);pieces.set(L.to,m);const kind=Math.abs(L.piece);
+  if(kind===6&&Math.abs(L.to-L.from)===2){const s=L.to>L.from,a=s?L.from+3:L.from-4,b=s?L.from+1:L.from-1,r=pieces.get(a);if(r){pieces.delete(a);pieces.set(b,r);slide(r,a,b,1.1)}}
+  slide(m,L.from,L.to,kind===2?1.25:v?.7:.22,()=>{moving--;
+    if(L.promo){scene.remove(m);const q=makePiece(L.promo,L.piece>0);place(q,L.to);scene.add(q);pieces.set(L.to,q);SFX.play('goal')}
+    SFX.play(v?'stack':'thud');if(v)tween(260,t=>{v.scale.setScalar(1-t);v.position.y=-t*.4},()=>scene.remove(v));
+    render()})}
+
+/* ---------- looking at the board: one finger turns and tilts, two fingers zoom and slide ---------- */
+let yaw=0,tilt=1.08,zoom=1,panX=0,panZ=0,spin=0;const TMIN=.3,TMAX=1.53,HB=4.62*SQ,v3=new THREE.Vector3(),fwd=new THREE.Vector3();
+const corners=[];for(const x of[-1,1])for(const z of[-1,1])corners.push([x*HB,0,z*HB],[x*HB*.82,1.15,z*HB*.82]);
+let W=1,HH=1;
+/* Stand just far enough back that the whole board fits between the bars at the top and the bottom, whichever way it's turned. */
+function aim(){
+  const side=W>HH&&HH<560,up=side?8:122,dn=side?8:112,wide=side?1-410/W:.97,free=Math.max(120,HH-up-dn),cx=Math.sin(yaw)*Math.cos(tilt),cz=Math.cos(yaw)*Math.cos(tilt),cy=Math.sin(tilt),t=Math.tan(camera.fov*Math.PI/360),asp=W/HH;
+  let lo=6,hi=60;const ry=(free/HH)*.98;let mid=0;
+  for(let i=0;i<14;i++){const d=(lo+hi)/2;let mx=0,y0=9,y1=-9;for(const [x,y,z] of corners){const ax=x*Math.cos(yaw)-z*Math.sin(yaw),ab=x*Math.sin(yaw)+z*Math.cos(yaw),dep=d-(ab*Math.cos(tilt)+y*cy),v=(y*Math.cos(tilt)-ab*Math.sin(tilt))/dep/t;mx=Math.max(mx,Math.abs(ax)/dep/t/asp);y0=Math.min(y0,v);y1=Math.max(y1,v)}
+    if(mx>wide||(y1-y0)/2>ry)lo=d;else{hi=d;mid=(y0+y1)/2}}
+  const d=hi/zoom;camera.position.set(cx*d+panX,cy*d,cz*d+panZ);camera.up.set(0,1,0);camera.lookAt(panX,0,panZ);
+  camera.setViewOffset(W,HH,0,-(up-dn)/2-mid*HH/2*(zoom<1.02?1:0),W,HH);
+  dirty=true}
+function fit(){W=innerWidth;HH=innerHeight;renderer.setSize(W,HH,false);camera.aspect=W/HH;camera.updateProjectionMatrix();aim()}
+addEventListener('resize',fit);
+const homeYaw=()=>{const s=mode==='local'?(autoTurn&&R&&!R.over?R.turn:0):mySeat()||0;return s===white()?0:Math.PI};
+const near=a=>{while(a-yaw>Math.PI)a-=2*Math.PI;while(a-yaw<-Math.PI)a+=2*Math.PI;return a};
+let flying=null;
+function fly(y,t,ms){flying=null;spin=0;const y0=yaw,t0=tilt,z0=zoom,px=panX,pz=panZ,y1=near(y),me=flying={};tween(ms||650,k=>{if(flying!==me)return;const e=ease(k);yaw=y0+(y1-y0)*e;tilt=t0+(t-t0)*e;zoom=z0+(1-z0)*e;panX=px*(1-e);panZ=pz*(1-e);aim()},()=>{if(flying===me)flying=null})}
+const ptr=new Map();let drag=null,pinch=null;
+canvas.addEventListener('pointerdown',e=>{ptr.set(e.pointerId,[e.clientX,e.clientY]);flying=null;spin=0;$('menu').hidden=true;if(ptr.size===1)drag={x:e.clientX,y:e.clientY,moved:0,t:performance.now()};else{drag=null;pinch=null}try{canvas.setPointerCapture(e.pointerId)}catch(_){}});
+canvas.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;const a=ptr.get(e.pointerId),dx=e.clientX-a[0],dy=e.clientY-a[1];ptr.set(e.pointerId,[e.clientX,e.clientY]);
+  if(ptr.size===1&&drag){drag.moved=Math.max(drag.moved,Math.hypot(e.clientX-drag.x,e.clientY-drag.y));if(drag.moved<9)return;yaw-=dx*.0085;tilt=Math.max(TMIN,Math.min(TMAX,tilt+dy*.0065));const now=performance.now(),dt=Math.max(4,now-drag.t);drag.t=now;spin=spin*.5+(-dx*.0085/dt)*.5;aim()}
+  else if(ptr.size===2){const [p,q]=[...ptr.values()],d=Math.hypot(p[0]-q[0],p[1]-q[1]),m=[(p[0]+q[0])/2,(p[1]+q[1])/2];if(pinch){zoom=Math.max(1,Math.min(2.6,zoom*d/pinch.d));const k=.013/zoom,mx=m[0]-pinch.m[0],my=m[1]-pinch.m[1];if(zoom>1.02){panX=Math.max(-4,Math.min(4,panX-(mx*Math.cos(yaw)+my*Math.sin(yaw))*k));panZ=Math.max(-4,Math.min(4,panZ-(-mx*Math.sin(yaw)+my*Math.cos(yaw))*k))}else panX=panZ=0;aim()}pinch={d,m}}});
+const lift=e=>{if(!ptr.has(e.pointerId))return;ptr.delete(e.pointerId);pinch=null;if(drag&&e.type==='pointerup'&&drag.moved<9)tap(e.clientX,e.clientY);if(!drag||performance.now()-drag.t>60)spin=0;spin=Math.max(-.006,Math.min(.006,spin));drag=null};
+canvas.addEventListener('pointerup',lift);canvas.addEventListener('pointercancel',lift);
+canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(1,Math.min(2.6,zoom*Math.exp(-e.deltaY*.001)));if(zoom<1.02)panX=panZ=0;aim()},{passive:false});
+let lastT=performance.now();
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(60,now-lastT);lastT=now;
+  if(Math.abs(spin)>.00008&&!ptr.size){yaw+=spin*dt;spin*=Math.exp(-dt*.0042);aim()}
+  for(let i=tweens.length-1;i>=0;i--){const w=tweens[i],t=Math.min(1,(now-w.t0)/w.ms);w.f(Math.max(0,t));dirty=true;if(t>=1){tweens.splice(i,1);w.done&&w.done()}}
+  if(!mode&&!calm&&!document.hidden){yaw+=dt*.00012;aim()}
+  if(dirty){dirty=false;renderer.render(scene,camera)}}
+requestAnimationFrame(loop);
+
+/* ---------- tapping ---------- */
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+function squareAt(x,y){ndc.set(x/W*2-1,-(y/HH)*2+1);ray.setFromCamera(ndc,camera);const h=ray.ray.intersectPlane(plane,v3);let floor=-1;if(h){const f=Math.floor(h.x/SQ+4),r=Math.floor(4-h.z/SQ);if(f>=0&&f<8&&r>=0&&r<8)floor=r*8+f}
+  const first=f=>{let q0=-1,best=1e9;for(const [q,m] of pieces){const i=ray.intersectObjects(f(m),false)[0];if(i&&i.distance<best){best=i.distance;q0=q}}return q0};
+  return{floor,top:first(m=>m.children.filter(c=>c!==m.userData.hit)),near:first(m=>[m.userData.hit])}}     // the piece you see there, the square, the closest thing to a miss
+let sel=-1;
+const canMove=()=>{const g=game();if(!mode||g.over||g.offer>=0||moving||!$('ask').hidden)return false;if(mode==='online')return net.open()&&g.turn===mySeat();return mode==='solo'?g.turn===0:true};
+function tap(x,y){if(!canMove()){return}const g=game(),{floor,top,near}=squareAt(x,y),t=g.s.t,mineAt=q=>q>=0&&g.s.b[q]*t>0;
+  if(sel>=0){const goes=q=>q>=0&&g.moves.some(m=>C.from(m)===sel&&C.to(m)===q);const q=goes(top)?top:goes(floor)?floor:-1;if(q>=0)return choose(sel,q)}
+  const own=[top,floor,near].filter(mineAt),q=own.find(q=>g.moves.some(m=>C.from(m)===q))??own[0]??-1;
+  if(q<0||q===sel)sel=-1;else{sel=q;SFX.play('click');if(!g.moves.some(m=>C.from(m)===q))note(g.check?'You’re in check. That piece can’t help':'That piece can’t move right now')}
+  marks()}
+function choose(f,t){const g=game(),ms=g.moves.filter(m=>C.from(m)===f&&C.to(m)===t);if(ms.length===1){sel=-1;return commit(ms[0])}
+  const w=g.s.t>0,B=ask('Your pawn made it! Turn it into:');const d=document.createElement('div');d.className='pp';for(const [p,n,u] of [[5,'Queen','♛'],[4,'Rook','♜'],[3,'Bishop','♝'],[2,'Knight','♞']]){const b=document.createElement('button'),s=document.createElement('span');s.textContent=u+'\uFE0E';if(!w)s.style.color='#c08a55';b.append(s,n);b.addEventListener('click',()=>{askOff();sel=-1;commit(C.mv(f,t,p))});d.append(b)}B.append(d)}
+function commit(m){const s=st();push({g:s.g,moves:[...s.moves,m]})}
+function push(ns){if(mode==='online')net.push(ns);else{local=ns;render()}}
+function marks(){const g=game();set.mark({sel,goes:sel>=0?g.moves.filter(m=>C.from(m)===sel).map(m=>[C.to(m),!!g.s.b[C.to(m)]||(Math.abs(g.s.b[sel])===1&&(C.to(m)&7)!==(sel&7))]):[],last:lastMove(g),check:g.check?g.s.k[g.s.t>0?0:1]:-1});dirty=true}
+const lastMove=()=>{const mv=st().moves;for(let i=mv.length-1;i>=0;i--)if(mv[i]<C.RESIGN)return[C.from(mv[i]),C.to(mv[i])];return null};
+
+/* =================== PAGE =================== */
+let shownN=-1,shownG=-1,overKey='',flashT=null,noteT=null,noteTxt='';
+function flash(a,b){const f=$('flash');f.textContent=a;if(b){const s=document.createElement('small');s.textContent=b;f.append(s)}f.classList.add('show');clearTimeout(flashT);flashT=setTimeout(()=>f.classList.remove('show'),2200)}
+function note(t){noteTxt=t;clearTimeout(noteT);noteT=setTimeout(()=>{noteTxt='';drawStatus()},2600);drawStatus()}
+function btn(label,fn,cls){const b=document.createElement('button');b.className='btn '+(cls||'');b.textContent=label;b.addEventListener('click',fn);return b}
+let askFor='';
+function ask(t,k){askFor=k||'x';const a=$('ask');a.innerHTML='';const p=document.createElement('p');p.textContent=t;a.append(p);a.hidden=false;return a}
+function askOff(){askFor='';$('ask').hidden=true}
+const nick=()=>($('nick').value.trim().slice(0,16)||'Player');
+function names(){if(mode==='solo')return[nick()==='Player'?'You':nick(),'Computer'];if(mode==='local')return['Player 1','Player 2'];const me=net.myName||'You',th=net.oppName||net.lastName||'Friend';return net.isHost?[me,th]:[th,me]}
+const WHY={mate:'Checkmate',resign:'resigned',stalemate:'Stalemate. No moves left, but no check',bare:'Not enough pieces left to win',three:'Same position three times',fifty:'50 moves without a capture or a pawn move',agreed:'You agreed on a draw'};
+const GL=['','♟','♞','♝','♜','♛'],WORTH=[0,1,3,3,5,9];
+function render(){
+  if(!mode)return;
+  const s=st(),g=game();
+  if(s.g!==shownG){shownG=s.g;shownN=-1;sel=-1;askOff();overKey='';fly(homeYaw(),1.08,500)}
+  if(g.n!==shownN){const L=g.last,one=g.n===shownN+1&&shownN>=0;sel=-1;if(!askFor||askFor==='x')askOff();shownN=g.n;
+    if(one&&L&&!L.special)animate(L,g);else if(!(one&&L&&L.special))rebuild(g.s.b);
+    if(mode==='local'&&autoTurn&&one&&L&&!L.special&&!g.over)setTimeout(()=>{if(mode==='local'&&autoTurn)fly(homeYaw(),tilt,900)},520)}
+  marks();drawTop(g);drawStatus();drawActs(g);drawLog(g);
+  if(g.offer>=0&&!g.over){const me=mySeat(),n=names();if(mode==='local'||me!==g.offer){if(mode!=='solo'&&askFor!=='draw'){const B=ask((mode==='local'?n[g.offer]:net.oppName||'Your friend')+' offers a draw','draw'),r=document.createElement('div');r.className='row';r.append(btn('Accept',()=>{askOff();commit(C.ACCEPT)}),btn('Keep playing',()=>{askOff();commit(C.DECLINE)},'ghost'));B.append(r)}}}else if(askFor==='draw')askOff();
+  if(g.over&&!moving)finish(g);
+  bot(g)}
+function finish(g){const k=(mode==='online'?net.code:mode)+':'+st().g;if(overKey===k)return;overKey=k;const first=!counted.has(k+':'+st().moves.length);
+  if(first){counted.add(k+':'+st().moves.length);if(g.winner>=0)wins[g.winner]++;drawTop(g)}
+  const me=mySeat(),n=names();if(g.winner<0){flash('It’s a draw',WHY[g.why]);SFX.play('beep')}
+  else{const good=me===null||g.winner===me;flash(g.why==='mate'?'Checkmate!':good&&me!==null?'You win!':n[g.winner]+' wins!',g.why==='mate'?(me===g.winner?'You win!':n[g.winner]+' wins'):n[1-g.winner]+' resigned');SFX.play(good?'win':'lose');if(good)setTimeout(()=>SFX.play('cheer'),500);
+    const t=(1-g.winner)===white()?0:1,king=pieces.get(g.s.k[t]);if(king)tween(700,e=>{const b=e<.8?(e/.8)**2:1-Math.sin((e-.8)/.2*Math.PI)*.05;king.rotation.z=b*1.42;king.position.y=b*.22})}}
+function drawTop(g){const n=names(),me=mySeat(),order=me===1?[1,0]:[0,1];
+  const val=[0,0];for(const p of g.taken)val[p<0?0:1]+=WORTH[Math.abs(p)];            // [white's captures, black's captures]
+  order.forEach((seat,i)=>{const w=seat===white(),e=$('p'+i),lead=(w?1:-1)*(val[0]-val[1]);e.className='pl'+(!g.over&&g.turn===seat?' on':'');e.innerHTML='<div class="n"><i class="'+(w?'w':'b')+'"></i><span></span><b></b></div><div class="cap"></div>';
+    e.querySelector('span').textContent=n[seat]+(me===seat&&mode==='online'?' (you)':'');e.querySelector('b').textContent=wins[seat]?wins[seat]+(wins[seat]===1?' win':' wins'):'';
+    const c=g.taken.filter(p=>w?p<0:p>0).map(Math.abs).sort((a,b)=>b-a);e.querySelector('.cap').textContent=c.map(p=>GL[p]+'\uFE0E').join('')+(lead>0?'  +'+lead:'')})}
+function drawStatus(){if(!mode)return;const g=game(),me=mySeat(),n=names(),e=$('status');let t;
+  if(noteTxt)t=noteTxt;
+  else if(mode==='online'&&!net.open())t=net.status||'Connecting to your friend…';
+  else if(g.over)t=g.winner<0?'Draw. '+WHY[g.why]:g.why==='mate'?'Checkmate. '+(me===g.winner?'You win!':n[g.winner]+' wins'):n[1-g.winner]+' resigned';
+  else if(g.offer>=0)t=me===g.offer?'Draw offered. Waiting for an answer…':'A draw is on offer';
+  else if(mode==='online'&&!net.connected()&&g.turn!==me)t=net.waitText();
+  else{const w=g.s.t>0?'White':'Black';t=me===null?w+' to move':g.turn===me?(g.check?'You’re in check!':'Your move'):mode==='solo'?'Computer is thinking…':n[g.turn]+' is thinking…';if(g.check&&g.turn!==me)t='Check! '+t}
+  e.textContent=t;e.classList.toggle('chk',g.check&&!g.over)}
+function drawLog(g){const L=$('log');L.innerHTML='';const b=document.createElement('bdi');const s=g.sans,from=Math.max(0,s.length-8)&~1;for(let i=from;i<s.length;i++){if(i%2===0)b.append((i?'  ':'')+(i/2+1)+'. ');else b.append(' ');if(i===s.length-1){const x=document.createElement('b');x.textContent=s[i];b.append(x)}else b.append(s[i])}L.append(b)}
+function drawActs(g){const A=$('acts');A.innerHTML='';
+  if(g.over&&(mode!=='online'||net.connected()))A.append(btn('Play again',again));
+  A.append(btn('My side',()=>{fly(homeYaw(),1.08)},'ghost'),...(g.over?[]:[btn('Other side',()=>{fly(homeYaw()+Math.PI,1.08)},'ghost')]),btn('Menu',openMenu,'ghost'))}
+function again(){SFX.play('click');push({g:st().g+1,moves:[]})}
+function openMenu(){const m=$('menu');if(!m.hidden){m.hidden=true;return}m.innerHTML='';const g=game(),my=!g.over&&g.offer<0&&(mode==='online'?net.connected()&&g.turn===mySeat():mode==='solo'?g.turn===0:true),off=()=>{m.hidden=true};
+  m.append(btn('Look from above',()=>{off();fly(yaw,TMAX)},'ghost'));
+  if(mode==='local')m.append(btn(autoTurn?'Stop turning the board':'Turn the board each move',()=>{autoTurn=!autoTurn;off();fly(homeYaw(),tilt);render()},'ghost'));
+  if(mode!=='online'){const b=btn('Take back a move',()=>{off();takeBack()},'ghost');b.disabled=!st().moves.length||(mode==='solo'&&thinking);m.append(b)}
+  if(!g.over){const d=btn(my||mode!=='online'?'Offer a draw':'Offer a draw on your turn',()=>{off();if(mode==='solo')askDraw();else commit(C.OFFER)},'ghost');d.disabled=!my;const r=btn(my||mode!=='online'?'Resign':'Resign on your turn',()=>{off();const B=ask('Give up this game?','resign'),w=document.createElement('div');w.className='row';w.append(btn('Resign',()=>{askOff();const g2=game();if(!g2.over&&g2.offer<0&&(mySeat()===null||g2.turn===mySeat()))commit(C.RESIGN+g2.turn)}),btn('Keep playing',askOff,'ghost'));B.append(w)},'ghost');r.disabled=!my;m.append(d,r)}
+  if(mode==='online')m.append(btn('Invite',()=>{off();GN.invite()},'ghost'));
+  m.append(btn('Leave',leave,'ghost'));m.hidden=false}
+function takeBack(){const s=st();let mv=s.moves.slice();const drop=()=>{while(mv.length&&mv[mv.length-1]>=C.RESIGN)mv.pop();mv.pop()};drop();if(mode==='solo')while(mv.length&&C.replay(mv,white()).turn!==0)drop();if(mode==='solo'&&C.replay(mv,white()).turn!==0)mv=s.moves.slice(0,1);
+  overKey='';shownN=-1;local={g:s.g,moves:mv};SFX.play('draw');render()}
+
+/* ---------- computer ---------- */
+let worker=null,jobs=0,thinking=false;
+function run(lv,cb){const id=++jobs,d={id,moves:st().moves,white:white(),level:lv};
+  const plain=()=>setTimeout(()=>{if(id===jobs)cb(C.think(d.moves,d.white,lv))},60);
+  try{if(!worker)worker=new Worker('bot.js');worker.onmessage=e=>{if(e.data.id===jobs)cb(e.data)};worker.onerror=()=>{worker=null;plain()};worker.postMessage(d)}catch(e){plain()}}
+function bot(g){if(mode!=='solo'||g.over||g.turn!==1||thinking||moving)return;thinking=true;const at=performance.now(),n=st().moves.length,gg=st().g;
+  run(level,r=>{const wait=Math.max(0,650-(performance.now()-at));setTimeout(()=>{thinking=false;if(mode!=='solo'||st().moves.length!==n||st().g!==gg)return;if(r.m||game().moves.includes(r.m))commit(r.m)},wait)})}
+function askDraw(){const n=st().moves.length;run('medium',r=>{if(mode!=='solo'||st().moves.length!==n||game().over)return;if(r.v>120||(n>80&&r.v>-40)){push({g:st().g,moves:[...st().moves,C.OFFER,C.ACCEPT]})}else note('The computer wants to keep playing')})}
+
+/* =================== LOBBY =================== */
+$('nick').value=GameUI.getName();
+function open(m){GameUI.saveName($('nick').value.trim());mode=m;counted.clear();wins[0]=wins[1]=0;shownN=shownG=-1;overKey='';sel=-1;thinking=false;jobs++;noteTxt='';$('lobby').hidden=true;$('setup').hidden=true;$('game').style.display='block'}
+function needLib(){if(net.ready())return false;$('lobbyNote').textContent='Couldn’t load the connection library. Check your internet and reload.';return true}
+$('create').addEventListener('click',()=>{if(needLib())return;open('online');net.host(nick())});
+$('join').addEventListener('click',()=>{const c=$('code').value.trim().toUpperCase();if(!/^[A-Z0-9]{4}$/.test(c)){$('lobbyNote').textContent='Enter the 4-letter code from your friend’s screen.';$('code').focus();return}if(needLib())return;open('online');net.join(c,nick())});
+$('code').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click()});
+$('local').addEventListener('click',()=>{open('local');local={g:0,moves:[]};render()});
+$('solo').addEventListener('click',()=>{$('lobby').hidden=true;$('setup').hidden=false});$('setBack').addEventListener('click',()=>{$('setup').hidden=true;$('lobby').hidden=false});
+const seg={};for(const id of ['lvl','col'])for(const b of $(id).children)b.addEventListener('click',()=>{seg[id]=b.dataset.v;for(const x of $(id).children)x.setAttribute('aria-pressed',String(x===b))});
+$('go').addEventListener('click',()=>{level=seg.lvl||'easy';open('solo');local={g:seg.col==='b'?1:0,moves:[]};render()});
+function leave(){if(mode==='online')net.leave();mode=null;jobs++;thinking=false;askOff();$('menu').hidden=true;$('game').style.display='none';$('lobby').hidden=false;rebuild(C.start().b);set.mark({sel:-1,goes:[],last:null,check:-1});history.replaceState(null,'',location.pathname)}
+const inv=GameUI.inviteCode();if(inv){$('code').value=inv;$('lobbyNote').textContent='You’ve been invited! Type your name and tap Join.'}
+rebuild(C.start().b);yaw=.5;tilt=.62;fit();
+window.__chess={get R(){return game()},get mode(){return mode},get yaw(){return yaw},get tilt(){return tilt},get zoom(){return zoom},get moving(){return moving},get sel(){return sel},pieces,at(q,h){const [x,z]=pos(q);v3.set(x,h||0,z).project(camera);return[(v3.x+1)/2*W,(1-v3.y)/2*HH]},commit,C,view(y,t){flying=null;yaw=y;tilt=t;aim()}};
+</script>
+<script>SFX.button({left:'8px',bottom:'calc(env(safe-area-inset-bottom) + 13px)'})</script>
+</body>
+</html>
